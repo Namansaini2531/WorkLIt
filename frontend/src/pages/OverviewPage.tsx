@@ -25,7 +25,7 @@ export function OverviewPage({ overview, workflows, onNavigate }: Props) {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-xl font-semibold tracking-tight">Overview</h1>
+        <h1 className="text-2xl font-semibold leading-tight tracking-[-0.025em]">Overview</h1>
         <div className="flex items-center gap-2">
           <Button variant="outline" onClick={() => onNavigate("builder")}>
             <Plus className="h-4 w-4" />
@@ -46,7 +46,7 @@ export function OverviewPage({ overview, workflows, onNavigate }: Props) {
               <span>Installed Workflows</span>
               <FolderKanban className="h-4 w-4" />
             </div>
-            <div className="mt-2 text-2xl font-semibold tabular-nums">
+            <div className="mt-2.5 text-2xl font-semibold leading-none tracking-[-0.03em] tabular-nums">
               {counts?.workflows ?? workflows.length}
             </div>
             <div className="mt-1 text-xs text-[var(--text-muted)]">
@@ -61,7 +61,7 @@ export function OverviewPage({ overview, workflows, onNavigate }: Props) {
               <span>Executions</span>
               <Activity className="h-4 w-4" />
             </div>
-            <div className="mt-2 text-2xl font-semibold tabular-nums">
+            <div className="mt-2.5 text-2xl font-semibold leading-none tracking-[-0.03em] tabular-nums">
               {counts?.total_runs ?? 0}
             </div>
             <div className="mt-1 text-xs text-[var(--text-muted)]">
@@ -81,7 +81,7 @@ export function OverviewPage({ overview, workflows, onNavigate }: Props) {
                 <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400" />
               )}
             </div>
-            <div className="mt-2 truncate text-base font-semibold">
+            <div className="mt-2.5 truncate text-[15px] font-semibold leading-snug tracking-[-0.015em]">
               {model ? `${model.provider} / ${model.model_name}` : "Loading..."}
             </div>
             <div className="mt-1 truncate text-xs text-[var(--text-muted)]">
@@ -96,7 +96,7 @@ export function OverviewPage({ overview, workflows, onNavigate }: Props) {
               <span>Recent Trust Tests</span>
               <ShieldCheck className="h-4 w-4" />
             </div>
-            <div className="mt-2 text-2xl font-semibold tabular-nums">
+            <div className="mt-2.5 text-2xl font-semibold leading-none tracking-[-0.03em] tabular-nums">
               {counts ? `${counts.recent_tests_passed}/${counts.recent_tests_passed + counts.recent_tests_failed}` : "0/0"}
             </div>
             <div className="mt-1 text-xs text-[var(--text-muted)]">

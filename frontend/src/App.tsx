@@ -139,7 +139,7 @@ export default function App() {
             </div>
             <span
               className={cn(
-                "overflow-hidden whitespace-nowrap text-sm font-semibold leading-none transition-[opacity,max-width] duration-200 ease-out motion-reduce:transition-none",
+                "overflow-hidden whitespace-nowrap text-[15px] font-semibold leading-none tracking-[-0.02em] transition-[opacity,max-width] duration-200 ease-out motion-reduce:transition-none",
                 sidebarCollapsed ? "lg:max-w-0 lg:opacity-0" : "max-w-[140px] opacity-100"
               )}
             >
@@ -215,7 +215,9 @@ export default function App() {
                 <PanelLeftClose className="h-4 w-4" />
               )}
             </Button>
-            <span className="text-sm font-semibold">{activeNav.label}</span>
+            <span className="text-sm font-medium tracking-[-0.01em] text-[var(--text)]">
+              {activeNav.label}
+            </span>
           </div>
 
           <div className="flex items-center gap-3">

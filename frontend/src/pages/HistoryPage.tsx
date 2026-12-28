@@ -39,7 +39,7 @@ export function HistoryPage({ runs, workflows, workspaces, onRefresh }: Props) {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-xl font-semibold tracking-tight">Execution History</h1>
+      <h1 className="text-2xl font-semibold leading-tight tracking-[-0.025em]">Execution History</h1>
 
       {message && <Alert variant={message.type}>{message.text}</Alert>}
 

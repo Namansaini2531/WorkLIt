@@ -150,7 +150,7 @@ export function WorkflowsPage({
             </Button>
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-xl font-semibold">{detail.name}</h1>
+                <h1 className="text-2xl font-semibold leading-tight tracking-[-0.025em]">{detail.name}</h1>
                 <Badge>{detail.current_version}</Badge>
                 {detail.is_quarantined && <Badge variant="danger">Quarantined</Badge>}
               </div>
@@ -185,7 +185,7 @@ export function WorkflowsPage({
             <CardContent className="space-y-4">
               <p className="text-sm text-[var(--text-muted)]">{detail.description}</p>
               <div>
-                <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+                <div className="mb-2 text-xs font-semibold text-[var(--text)]">
                   Registered Pipeline Steps
                 </div>
                 <div className="space-y-2">
@@ -206,7 +206,7 @@ export function WorkflowsPage({
                 </div>
               </div>
               <div>
-                <div className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+                <div className="mb-1.5 text-xs font-semibold text-[var(--text)]">
                   Prompt Guidance
                 </div>
                 <pre className="whitespace-pre-wrap rounded-md border border-[var(--border)] bg-[var(--bg)] p-3 text-xs">
@@ -288,7 +288,7 @@ export function WorkflowsPage({
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-xl font-semibold tracking-tight">My Workflows</h1>
+        <h1 className="text-2xl font-semibold leading-tight tracking-[-0.025em]">My Workflows</h1>
         <Button onClick={() => onNavigate("builder")}>New Workflow</Button>
       </div>
 

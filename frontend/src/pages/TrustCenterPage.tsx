@@ -70,7 +70,7 @@ export function TrustCenterPage({ workflows, initialWorkflowId }: Props) {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-xl font-semibold tracking-tight">Trust Center</h1>
+        <h1 className="text-2xl font-semibold leading-tight tracking-[-0.025em]">Trust Center</h1>
         <div className="flex items-center gap-3">
           <div className="w-64">
             <Select value={workflowId} onChange={(e) => setWorkflowId(e.target.value)}>
@@ -108,7 +108,7 @@ export function TrustCenterPage({ workflows, initialWorkflowId }: Props) {
                   ) : (
                     <ShieldCheck className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
                   )}
-                  <h2 className="text-base font-semibold">
+                  <h2 className="text-[17px] font-semibold leading-snug tracking-[-0.02em]">
                     Trust Card: {card.workflow_name} (v{card.workflow_version})
                   </h2>
                   <Badge>
@@ -122,7 +122,7 @@ export function TrustCenterPage({ workflows, initialWorkflowId }: Props) {
               </div>
               <div className="text-right">
                 <div className="text-xs text-[var(--text-muted)]">Calculated Trust Score</div>
-                <div className="text-3xl font-semibold tabular-nums">{card.trust_score}%</div>
+                <div className="text-3xl font-semibold leading-none tracking-[-0.03em] tabular-nums">{card.trust_score}%</div>
               </div>
             </CardContent>
           </Card>
@@ -242,7 +242,7 @@ export function TrustCenterPage({ workflows, initialWorkflowId }: Props) {
                   <div key={p.permission} className="flex items-center justify-between gap-2">
                     <div>
                       <span className="font-mono font-medium">{p.permission}</span>
-                      <div className="text-[11px] text-[var(--text-muted)]">{p.description}</div>
+                      <div className="text-xs leading-relaxed text-[var(--text-muted)]">{p.description}</div>
                     </div>
                     <Badge
                       variant={

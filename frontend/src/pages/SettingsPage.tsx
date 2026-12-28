@@ -122,7 +122,7 @@ export function SettingsPage({
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-xl font-semibold tracking-tight">Settings</h1>
+        <h1 className="text-2xl font-semibold leading-tight tracking-[-0.025em]">Settings</h1>
         <Button
           variant="outline"
           onClick={() => onToggleTheme(theme === "dark" ? "light" : "dark")}

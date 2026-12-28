@@ -194,7 +194,7 @@ export function RunWorkflowPage({
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-xl font-semibold tracking-tight">Run Workflow</h1>
+        <h1 className="text-2xl font-semibold leading-tight tracking-[-0.025em]">Run Workflow</h1>
         <Button variant="outline" size="sm" onClick={handleResetDemo} disabled={busy}>
           <RotateCcw className="h-3.5 w-3.5" />
           Reset Demo Study Folder

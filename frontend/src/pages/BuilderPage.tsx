@@ -135,7 +135,7 @@ export function BuilderPage({ onCreated, onNavigate }: Props) {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-xl font-semibold tracking-tight">Workflow Builder</h1>
+      <h1 className="text-2xl font-semibold leading-tight tracking-[-0.025em]">Workflow Builder</h1>
 
       {feedback && (
         <Alert variant={feedback.type}>
