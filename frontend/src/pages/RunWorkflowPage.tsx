@@ -194,12 +194,7 @@ export function RunWorkflowPage({
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">Run Workflow</h1>
-          <p className="text-sm text-[var(--text-muted)]">
-            Scan safely without modifying files, inspect AI or fallback plan previews, approve changes, and undo anytime.
-          </p>
-        </div>
+        <h1 className="text-xl font-semibold tracking-tight">Run Workflow</h1>
         <Button variant="outline" size="sm" onClick={handleResetDemo} disabled={busy}>
           <RotateCcw className="h-3.5 w-3.5" />
           Reset Demo Study Folder

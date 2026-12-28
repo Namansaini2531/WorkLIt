@@ -122,12 +122,7 @@ export function SettingsPage({
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">Settings</h1>
-          <p className="text-sm text-[var(--text-muted)]">
-            Configure local Ollama or optional Gemini providers, registered workspaces, and safety limits.
-          </p>
-        </div>
+        <h1 className="text-xl font-semibold tracking-tight">Settings</h1>
         <Button
           variant="outline"
           onClick={() => onToggleTheme(theme === "dark" ? "light" : "dark")}

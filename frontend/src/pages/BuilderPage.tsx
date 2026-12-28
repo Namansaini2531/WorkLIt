@@ -135,12 +135,7 @@ export function BuilderPage({ onCreated, onNavigate }: Props) {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight">Workflow Builder</h1>
-        <p className="text-sm text-[var(--text-muted)]">
-          Build reusable, schema-validated workflows from safe templates without arbitrary code execution.
-        </p>
-      </div>
+      <h1 className="text-xl font-semibold tracking-tight">Workflow Builder</h1>
 
       {feedback && (
         <Alert variant={feedback.type}>

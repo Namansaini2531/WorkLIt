@@ -25,12 +25,7 @@ export function OverviewPage({ overview, workflows, onNavigate }: Props) {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">Overview</h1>
-          <p className="text-sm text-[var(--text-muted)]">
-            Live workflow execution, security verification, and model readiness from local SQLite state.
-          </p>
-        </div>
+        <h1 className="text-xl font-semibold tracking-tight">Overview</h1>
         <div className="flex items-center gap-2">
           <Button variant="outline" onClick={() => onNavigate("builder")}>
             <Plus className="h-4 w-4" />

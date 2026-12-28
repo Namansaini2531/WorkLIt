@@ -39,12 +39,7 @@ export function HistoryPage({ runs, workflows, workspaces, onRefresh }: Props) {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight">Execution History</h1>
-        <p className="text-sm text-[var(--text-muted)]">
-          Audit every scan, preview, execution report, and undo journal entry.
-        </p>
-      </div>
+      <h1 className="text-xl font-semibold tracking-tight">Execution History</h1>
 
       {message && <Alert variant={message.type}>{message.text}</Alert>}
 

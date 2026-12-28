@@ -288,12 +288,7 @@ export function WorkflowsPage({
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">My Workflows</h1>
-          <p className="text-sm text-[var(--text-muted)]">
-            Manage reusable workflows, export signed ZIP archives, or install packages from disk or GitHub.
-          </p>
-        </div>
+        <h1 className="text-xl font-semibold tracking-tight">My Workflows</h1>
         <Button onClick={() => onNavigate("builder")}>New Workflow</Button>
       </div>
 

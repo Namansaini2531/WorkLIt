@@ -70,12 +70,7 @@ export function TrustCenterPage({ workflows, initialWorkflowId }: Props) {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">Trust Center</h1>
-          <p className="text-sm text-[var(--text-muted)]">
-            Live security, adversarial attack, sandbox, undo, model, and checksum verification for every workflow.
-          </p>
-        </div>
+        <h1 className="text-xl font-semibold tracking-tight">Trust Center</h1>
         <div className="flex items-center gap-3">
           <div className="w-64">
             <Select value={workflowId} onChange={(e) => setWorkflowId(e.target.value)}>
