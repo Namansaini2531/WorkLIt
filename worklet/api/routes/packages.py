@@ -1,4 +1,4 @@
-"""Portable Workflow Packaging routes: export, import ZIP, install GitHub, verify, download."""
+"""Portable .worklet Workflow Packaging routes: export, import with consent prompt, GitHub release asset install, verify, download."""
 
 from __future__ import annotations
 
@@ -10,9 +10,14 @@ from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from worklet.database import get_db
-from worklet.engine.packager import PackageSecurityError, WorkflowPackager
+from worklet.engine.packager import (
+    PackageSecurityError,
+    WorkflowPackager,
+    build_permission_prompt_payload,
+)
 from worklet.models.db_models import Workflow, WorkflowPackage
 from worklet.models.schemas import (
+    ConsentRequest,
     PackageExportRequest,
     PackageImportGitHubRequest,
     PackageVerifyRequest,
@@ -46,6 +51,7 @@ def export_package(payload: PackageExportRequest, db: Session = Depends(get_db))
 async def import_package(
     file: UploadFile = File(...),
     expected_checksum: str | None = Form(default=None),
+    lang: str = Form(default="en"),
     db: Session = Depends(get_db),
 ):
     content = await file.read()
@@ -53,16 +59,49 @@ async def import_package(
         wf, pkg = WorkflowPackager.import_zip_bytes(
             db,
             content,
-            file.filename or "package.zip",
+            file.filename or "package.worklet",
             expected_checksum=expected_checksum,
+            auto_accept_permissions=False,
         )
         return {
             "imported": True,
+            "requires_consent": wf.needs_consent,
+            "permission_prompt": build_permission_prompt_payload(wf, pkg, lang=lang),
             "workflow": WorkflowOut.model_validate(wf).model_dump(),
             "package": WorkflowPackageOut.model_validate(pkg).model_dump(),
         }
     except PackageSecurityError as exc:
         raise HTTPException(status_code=400, detail=f"Package quarantined/rejected: {exc}")
+
+
+@router.post("/{package_id}/consent")
+def consent_to_package(
+    package_id: str, payload: ConsentRequest, db: Session = Depends(get_db)
+):
+    pkg = db.get(WorkflowPackage, package_id)
+    if pkg is None:
+        raise HTTPException(status_code=404, detail="Package not found")
+    wf = db.get(Workflow, pkg.workflow_id)
+    if wf is None:
+        raise HTTPException(status_code=404, detail="Workflow not found")
+    if wf.is_quarantined:
+        raise HTTPException(status_code=400, detail="Cannot consent to a quarantined package.")
+    return WorkflowPackager.record_consent(
+        db, wf, pkg, accept=payload.accept, source=payload.source
+    )
+
+
+@router.get("/{package_id}/permission-prompt")
+def get_permission_prompt(
+    package_id: str, lang: str = "en", db: Session = Depends(get_db)
+):
+    pkg = db.get(WorkflowPackage, package_id)
+    if pkg is None:
+        raise HTTPException(status_code=404, detail="Package not found")
+    wf = db.get(Workflow, pkg.workflow_id)
+    if wf is None:
+        raise HTTPException(status_code=404, detail="Workflow not found")
+    return build_permission_prompt_payload(wf, pkg, lang=lang)
 
 
 @router.post("/install-github")
@@ -71,6 +110,8 @@ def install_from_github(payload: PackageImportGitHubRequest, db: Session = Depen
         wf, pkg = WorkflowPackager.install_from_github(db, payload.repo_url)
         return {
             "imported": True,
+            "requires_consent": wf.needs_consent,
+            "permission_prompt": build_permission_prompt_payload(wf, pkg),
             "workflow": WorkflowOut.model_validate(wf).model_dump(),
             "package": WorkflowPackageOut.model_validate(pkg).model_dump(),
         }
@@ -108,7 +149,7 @@ async def verify_uploaded_package(
     expected_checksum: str | None = Form(default=None),
 ):
     content = await file.read()
-    with tempfile.NamedTemporaryFile(suffix=".zip", delete=False) as tmp:
+    with tempfile.NamedTemporaryFile(suffix=".worklet", delete=False) as tmp:
         tmp.write(content)
         tmp_path = Path(tmp.name)
     try:
@@ -133,8 +174,9 @@ def download_package(package_id: str, db: Session = Depends(get_db)):
     path = Path(pkg.package_path)
     if not path.exists():
         raise HTTPException(status_code=404, detail="Package archive missing on disk")
+    ext = path.suffix or ".worklet"
     return FileResponse(
         path=str(path),
         media_type="application/zip",
-        filename=f"{pkg.slug}-{pkg.version}.zip",
+        filename=f"{pkg.slug}-{pkg.version}{ext}",
     )

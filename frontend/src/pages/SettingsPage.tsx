@@ -12,13 +12,16 @@ import {
   Select,
 } from "@/components/ui";
 import { api } from "@/lib/api";
-import type { ModelStatus, SystemConfig, Workspace } from "@/types/worklet";
+import { tr, type Lang } from "@/lib/i18n";
+import type { ModelStatus, ProfileSettings, SystemConfig, Workspace } from "@/types/worklet";
 
 interface Props {
   modelStatus: ModelStatus | null;
   workspaces: Workspace[];
   theme: "dark" | "light";
+  lang: Lang;
   onToggleTheme: (theme: "dark" | "light") => void;
+  onToggleLang: (lang: Lang) => void;
   onRefreshAll: () => Promise<void>;
 }
 
@@ -26,14 +29,20 @@ export function SettingsPage({
   modelStatus,
   workspaces,
   theme,
+  lang,
   onToggleTheme,
+  onToggleLang,
   onRefreshAll,
 }: Props) {
-  const [provider, setProvider] = useState<"ollama" | "gemini" | "groq" | "fallback">("ollama");
+  const [provider, setProvider] = useState<"ollama" | "gemini" | "groq" | "openai_compat" | "simulated_attacker" | "fallback">("ollama");
   const [modelName, setModelName] = useState("llama3.2:3b");
   const [ollamaUrl, setOllamaUrl] = useState("http://127.0.0.1:11434");
   const [geminiModel, setGeminiModel] = useState("gemini-2.5-flash");
   const [groqModel, setGroqModel] = useState("llama-3.3-70b-versatile");
+  const [compatBaseUrl, setCompatBaseUrl] = useState("https://api.groq.com/openai/v1");
+  const [compatModel, setCompatModel] = useState("llama-3.3-70b-versatile");
+  const [compatKeyEnv, setCompatKeyEnv] = useState("GROQ_API_KEY");
+  const [profile, setProfile] = useState<ProfileSettings | null>(null);
   const [geminiKeyInput, setGeminiKeyInput] = useState("");
   const [groqKeyInput, setGroqKeyInput] = useState("");
   const [showGeminiKey, setShowGeminiKey] = useState(false);
@@ -55,10 +64,14 @@ export function SettingsPage({
       setOllamaUrl(modelStatus.ollama_base_url);
       setGeminiModel(modelStatus.gemini_model);
       setGroqModel(modelStatus.groq_model || "llama-3.3-70b-versatile");
+      setCompatBaseUrl(modelStatus.openai_compat_base_url || "https://api.groq.com/openai/v1");
+      setCompatModel(modelStatus.openai_compat_model || "llama-3.3-70b-versatile");
+      setCompatKeyEnv(modelStatus.openai_compat_api_key_env || "GROQ_API_KEY");
       setTimeoutSec(modelStatus.timeout_seconds);
       setAllowFallback(modelStatus.allow_fallback);
     }
     api.getSystemConfig().then(setSysConfig).catch(() => {});
+    api.getProfile().then(setProfile).catch(() => {});
   }, [modelStatus]);
 
   const handleSaveModel = async (e: React.FormEvent) => {
@@ -73,12 +86,19 @@ export function SettingsPage({
             ? geminiModel
             : provider === "groq"
             ? groqModel
+            : provider === "openai_compat"
+            ? compatModel
+            : provider === "simulated_attacker"
+            ? "simulated-attacker-demo"
             : provider === "fallback"
             ? "deterministic-rules"
             : modelName,
         ollama_base_url: ollamaUrl,
         gemini_model: geminiModel,
         groq_model: groqModel,
+        openai_compat_base_url: compatBaseUrl,
+        openai_compat_model: compatModel,
+        openai_compat_api_key_env: compatKeyEnv,
         timeout_seconds: Number(timeoutSec),
         allow_fallback: allowFallback,
       });
@@ -176,15 +196,35 @@ export function SettingsPage({
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold leading-tight tracking-[-0.025em]">Settings</h1>
-        <Button
-          variant="outline"
-          onClick={() => onToggleTheme(theme === "dark" ? "light" : "dark")}
-        >
-          <SunMoon className="h-4 w-4" />
-          Switch to {theme === "dark" ? "Light" : "Dark"} Theme
-        </Button>
+        <h1 className="text-2xl font-semibold leading-tight tracking-[-0.025em]">
+          {tr("nav.settings", lang)}
+        </h1>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            onClick={() => onToggleLang(lang === "en" ? "hi" : "en")}
+          >
+            {tr("settings.language", lang)}: {lang === "en" ? "English" : "हिंदी"}
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => onToggleTheme(theme === "dark" ? "light" : "dark")}
+          >
+            <SunMoon className="h-4 w-4" />
+            Switch to {theme === "dark" ? "Light" : "Dark"} Theme
+          </Button>
+        </div>
       </div>
+
+      {profile && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-xs">
+          <span>
+            <strong>{tr("settings.profile", lang)}:</strong>{" "}
+            <span className="font-mono">{profile.profile_name}</span>
+          </span>
+          <span className="truncate font-mono text-[var(--text-muted)]">{profile.data_dir}</span>
+        </div>
+      )}
 
       {feedback && <Alert variant={feedback.type}>{feedback.text}</Alert>}
 
@@ -208,12 +248,22 @@ export function SettingsPage({
                   <Select
                     value={provider}
                     onChange={(e) =>
-                      setProvider(e.target.value as "ollama" | "gemini" | "groq" | "fallback")
+                      setProvider(
+                        e.target.value as
+                          | "ollama"
+                          | "gemini"
+                          | "groq"
+                          | "openai_compat"
+                          | "simulated_attacker"
+                          | "fallback"
+                      )
                     }
                   >
                     <option value="ollama">Ollama (Local, Free & Offline)</option>
                     <option value="gemini">Google Gemini (Optional Cloud, requires GEMINI_API_KEY)</option>
                     <option value="groq">Groq (Optional Cloud, requires GROQ_API_KEY)</option>
+                    <option value="openai_compat">OpenAI-Compatible (OpenRouter / LM Studio / Groq)</option>
+                    <option value="simulated_attacker">Simulated Attacker Model (Test Demo Only — Not Real AI)</option>
                     <option value="fallback">Deterministic Rules Only (Zero AI dependency)</option>
                   </Select>
                 </div>
@@ -242,6 +292,27 @@ export function SettingsPage({
                   <div>
                     <label className="mb-1 block text-xs font-medium">Groq Model</label>
                     <Input className="font-mono text-xs" value={groqModel} onChange={(e) => setGroqModel(e.target.value)} />
+                  </div>
+                )}
+
+                {provider === "openai_compat" && (
+                  <div className="space-y-3">
+                    <div>
+                      <label className="mb-1 block text-xs font-medium">Base URL</label>
+                      <Input className="font-mono text-xs" value={compatBaseUrl} onChange={(e) => setCompatBaseUrl(e.target.value)} />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-medium">Model Name</label>
+                      <Input className="font-mono text-xs" value={compatModel} onChange={(e) => setCompatModel(e.target.value)} />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-medium">API Key Env Variable</label>
+                      <Select value={compatKeyEnv} onChange={(e) => setCompatKeyEnv(e.target.value)}>
+                        <option value="GROQ_API_KEY">GROQ_API_KEY</option>
+                        <option value="OPENROUTER_API_KEY">OPENROUTER_API_KEY</option>
+                        <option value="OPENAI_API_KEY">OPENAI_API_KEY</option>
+                      </Select>
+                    </div>
                   </div>
                 )}
 

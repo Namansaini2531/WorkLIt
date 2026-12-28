@@ -26,15 +26,21 @@ class Settings(BaseSettings):
     worklet_host: str = Field(default="127.0.0.1", alias="WORKLET_HOST")
     worklet_port: int = Field(default=8000, alias="WORKLET_PORT")
 
+    worklet_home: str = Field(default="", alias="WORKLET_HOME")
+    worklet_profile: str = Field(default="default", alias="WORKLET_PROFILE")
     worklet_data_dir: str = Field(default=".worklet_data", alias="WORKLET_DATA_DIR")
     worklet_database_url: str = Field(
         default="", alias="WORKLET_DATABASE_URL"
     )
+    worklet_gallery_url: str = Field(default="", alias="WORKLET_GALLERY_URL")
+    worklet_default_lang: Literal["en", "hi"] = Field(
+        default="en", alias="WORKLET_DEFAULT_LANG"
+    )
 
     # AI provider settings
-    worklet_ai_provider: Literal["ollama", "gemini", "groq", "fallback"] = Field(
-        default="ollama", alias="WORKLET_AI_PROVIDER"
-    )
+    worklet_ai_provider: Literal[
+        "ollama", "gemini", "groq", "openai_compat", "simulated_attacker", "fallback"
+    ] = Field(default="ollama", alias="WORKLET_AI_PROVIDER")
     worklet_ollama_base_url: str = Field(
         default="http://127.0.0.1:11434", alias="WORKLET_OLLAMA_BASE_URL"
     )
@@ -51,10 +57,23 @@ class Settings(BaseSettings):
         default="gemini-2.5-flash", alias="WORKLET_GEMINI_MODEL"
     )
 
-    # Optional Groq API key — never persisted in plain-text database fields
+    # Optional OpenAI-compatible provider (covers Groq, OpenRouter, LM Studio)
     groq_api_key: str = Field(default="", alias="GROQ_API_KEY")
     worklet_groq_model: str = Field(
         default="llama-3.3-70b-versatile", alias="WORKLET_GROQ_MODEL"
+    )
+    openrouter_api_key: str = Field(default="", alias="OPENROUTER_API_KEY")
+    worklet_openai_compat_base_url: str = Field(
+        default="https://api.groq.com/openai/v1",
+        alias="WORKLET_OPENAI_COMPAT_BASE_URL",
+    )
+    worklet_openai_compat_model: str = Field(
+        default="llama-3.3-70b-versatile",
+        alias="WORKLET_OPENAI_COMPAT_MODEL",
+    )
+    worklet_openai_compat_api_key_env: str = Field(
+        default="GROQ_API_KEY",
+        alias="WORKLET_OPENAI_COMPAT_API_KEY_ENV",
     )
 
     # Security & resource limits
@@ -68,10 +87,31 @@ class Settings(BaseSettings):
     worklet_allow_delete: bool = Field(default=False, alias="WORKLET_ALLOW_DELETE")
 
     @property
+    def profile_name(self) -> str:
+        raw = (os.environ.get("WORKLET_PROFILE") or self.worklet_profile or "default").strip()
+        import re
+
+        cleaned = re.sub(r"[^a-zA-Z0-9_-]", "_", raw) or "default"
+        return cleaned
+
+    @property
     def data_dir(self) -> Path:
-        p = Path(self.worklet_data_dir)
-        if not p.is_absolute():
-            p = PROJECT_ROOT / p
+        env_home = (os.environ.get("WORKLET_HOME") or self.worklet_home or "").strip()
+        env_profile = (os.environ.get("WORKLET_PROFILE") or self.worklet_profile or "default").strip()
+        if env_home:
+            base = Path(env_home)
+            if not base.is_absolute():
+                base = PROJECT_ROOT / base
+            if env_profile and env_profile != "default":
+                p = base / "profiles" / self.profile_name
+            else:
+                p = base
+        elif env_profile and env_profile != "default":
+            p = PROJECT_ROOT / self.worklet_data_dir / "profiles" / self.profile_name
+        else:
+            p = Path(self.worklet_data_dir)
+            if not p.is_absolute():
+                p = PROJECT_ROOT / p
         p.mkdir(parents=True, exist_ok=True)
         return p.resolve()
 
@@ -85,6 +125,12 @@ class Settings(BaseSettings):
     @property
     def backups_dir(self) -> Path:
         p = self.data_dir / "backups"
+        p.mkdir(parents=True, exist_ok=True)
+        return p
+
+    @property
+    def trash_dir(self) -> Path:
+        p = self.data_dir / "trash"
         p.mkdir(parents=True, exist_ok=True)
         return p
 
@@ -107,12 +153,40 @@ class Settings(BaseSettings):
         return p
 
     @property
+    def gallery_cache_dir(self) -> Path:
+        p = self.data_dir / "gallery_cache"
+        p.mkdir(parents=True, exist_ok=True)
+        return p
+
+    @property
     def builtin_workflows_dir(self) -> Path:
         return PROJECT_ROOT / "workflows"
 
     @property
+    def locales_dir(self) -> Path:
+        return PROJECT_ROOT / "locales"
+
+    @property
+    def registry_path(self) -> Path:
+        return PROJECT_ROOT / "registry" / "index.json"
+
+    @property
+    def chains_dir(self) -> Path:
+        return PROJECT_ROOT / "chains"
+
+    @property
     def demo_data_dir(self) -> Path:
         return PROJECT_ROOT / "demo_data"
+
+    def get_env_secret(self, env_name: str) -> str:
+        allowed = {"GEMINI_API_KEY", "GROQ_API_KEY", "OPENROUTER_API_KEY", "OPENAI_API_KEY"}
+        if env_name not in allowed:
+            return ""
+        if env_name == "GEMINI_API_KEY":
+            return self.get_gemini_key()
+        if env_name == "GROQ_API_KEY":
+            return self.get_groq_key()
+        return (os.environ.get(env_name, "") or getattr(self, env_name.lower(), "")).strip()
 
     def has_gemini_key(self) -> bool:
         return bool(self.get_gemini_key())
@@ -186,3 +260,12 @@ def get_settings() -> Settings:
 def reset_settings_cache() -> None:
     """Clear settings cache (useful in tests when env vars change)."""
     get_settings.cache_clear()
+
+
+def set_active_profile(profile: str | None, worklet_home: str | None = None) -> None:
+    """Switch active Worklet profile and/or WORKLET_HOME at runtime."""
+    if worklet_home:
+        os.environ["WORKLET_HOME"] = str(Path(worklet_home).resolve())
+    if profile:
+        os.environ["WORKLET_PROFILE"] = profile.strip()
+    reset_settings_cache()

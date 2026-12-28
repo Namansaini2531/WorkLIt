@@ -295,6 +295,25 @@ export function TrustCenterPage({ workflows, initialWorkflowId }: Props) {
                   <span className="text-[var(--text-muted)]">Deterministic Fallback</span>
                   <span className="font-medium text-emerald-700 dark:text-emerald-400">{card.model_check.fallback_status}</span>
                 </div>
+                <div className="flex justify-between">
+                  <span className="text-[var(--text-muted)]">Golden Cases Check</span>
+                  <Badge
+                    variant={
+                      card.model_check.golden_cases_status === "passed"
+                        ? "success"
+                        : card.model_check.golden_cases_status === "failed"
+                        ? "danger"
+                        : "default"
+                    }
+                  >
+                    {card.model_check.golden_cases_status || "not_run"}
+                  </Badge>
+                </div>
+                {card.model_check.golden_cases_details && (
+                  <p className="text-[11px] font-mono text-[var(--text-muted)]">
+                    {card.model_check.golden_cases_details}
+                  </p>
+                )}
                 <p className="border-t border-[var(--border)] pt-2 text-[var(--text-muted)]">
                   {card.model_check.message}
                 </p>

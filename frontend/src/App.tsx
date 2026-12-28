@@ -12,14 +12,17 @@ import {
   Play,
   Settings,
   ShieldCheck,
+  Store,
   Sun,
   Wrench,
   X,
 } from "lucide-react";
 import { Badge, Button } from "@/components/ui";
 import { api } from "@/lib/api";
+import { tr, type Lang } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { BuilderPage } from "@/pages/BuilderPage";
+import { GalleryPage } from "@/pages/GalleryPage";
 import { HistoryPage } from "@/pages/HistoryPage";
 import { OverviewPage } from "@/pages/OverviewPage";
 import { RunWorkflowPage } from "@/pages/RunWorkflowPage";
@@ -35,19 +38,21 @@ import type {
 } from "@/types/worklet";
 
 const NAV_ITEMS = [
-  { id: "overview", label: "Overview", icon: LayoutDashboard },
-  { id: "workflows", label: "My Workflows", icon: Boxes },
-  { id: "builder", label: "Workflow Builder", icon: Wrench },
-  { id: "run", label: "Run Workflow", icon: Play },
-  { id: "history", label: "History", icon: History },
-  { id: "trust", label: "Trust Center", icon: ShieldCheck },
-  { id: "settings", label: "Settings", icon: Settings },
+  { id: "overview", key: "nav.overview", icon: LayoutDashboard },
+  { id: "workflows", key: "nav.workflows", icon: Boxes },
+  { id: "gallery", key: "nav.gallery", icon: Store },
+  { id: "builder", key: "nav.builder", icon: Wrench },
+  { id: "run", key: "nav.run", icon: Play },
+  { id: "history", key: "nav.history", icon: History },
+  { id: "trust", key: "nav.trust", icon: ShieldCheck },
+  { id: "settings", key: "nav.settings", icon: Settings },
 ];
 
 export default function App() {
   const [page, setPage] = useState<string>("overview");
   const [selectedWorkflowId, setSelectedWorkflowId] = useState<string | null>(null);
   const [theme, setTheme] = useState<"dark" | "light">("dark");
+  const [lang, setLang] = useState<Lang>("en");
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
@@ -81,9 +86,17 @@ export default function App() {
   useEffect(() => {
     refreshAll();
     api
-      .getSystemConfig()
-      .then((cfg) => setTheme(cfg.theme || "dark"))
-      .catch(() => {});
+      .getProfile()
+      .then((p) => {
+        setTheme(p.theme || "dark");
+        setLang(p.language === "hi" ? "hi" : "en");
+      })
+      .catch(() => {
+        api
+          .getSystemConfig()
+          .then((cfg) => setTheme(cfg.theme || "dark"))
+          .catch(() => {});
+      });
   }, [refreshAll]);
 
   useEffect(() => {
@@ -97,7 +110,12 @@ export default function App() {
 
   const handleToggleTheme = (next: "dark" | "light") => {
     setTheme(next);
-    api.updateSystemConfig({ theme: next }).catch(() => {});
+    api.updateProfile({ theme: next }).catch(() => {});
+  };
+
+  const handleToggleLang = (next: Lang) => {
+    setLang(next);
+    api.updateProfile({ language: next }).catch(() => {});
   };
 
   const navigate = (nextPage: string, workflowId?: string) => {
@@ -111,7 +129,9 @@ export default function App() {
   };
 
   const activeNav = NAV_ITEMS.find((n) => n.id === page) || NAV_ITEMS[0];
-  const pendingApprovals = runs.filter((r) => r.status === "preview_ready").length;
+  const pendingApprovals = runs.filter(
+    (r) => r.status === "preview_ready" || r.status === "needs_input"
+  ).length;
 
   return (
     <div className="flex h-screen supports-[height:100dvh]:h-dvh overflow-hidden bg-[var(--bg)] text-[var(--text)]">
@@ -159,12 +179,13 @@ export default function App() {
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = page === item.id;
+            const label = tr(item.key, lang);
             return (
               <button
                 key={item.id}
                 onClick={() => navigate(item.id)}
-                title={sidebarCollapsed ? item.label : undefined}
-                aria-label={item.label}
+                title={sidebarCollapsed ? label : undefined}
+                aria-label={label}
                 className={cn(
                   "flex w-full items-center rounded-md px-3 py-2 text-sm font-medium transition-colors cursor-pointer",
                   active
@@ -181,7 +202,7 @@ export default function App() {
                       : "ml-2.5 max-w-[160px] opacity-100"
                   )}
                 >
-                  {item.label}
+                  {label}
                 </span>
               </button>
             );
@@ -216,11 +237,21 @@ export default function App() {
               )}
             </Button>
             <span className="text-sm font-medium tracking-[-0.01em] text-[var(--text)]">
-              {activeNav.label}
+              {tr(activeNav.key, lang)}
             </span>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
+            {/* Language Toggle (EN / हिं) */}
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => handleToggleLang(lang === "en" ? "hi" : "en")}
+              title="Toggle English / Hindi"
+            >
+              {lang === "en" ? "EN / हिं" : "हिं / EN"}
+            </Button>
+
             {/* Model Connection Status */}
             <button
               onClick={() => navigate("settings")}
@@ -231,7 +262,7 @@ export default function App() {
                 {modelStatus ? `${modelStatus.provider}:${modelStatus.model_name}` : "..."}
               </span>
               <Badge variant={modelStatus?.available ? "success" : "warning"}>
-                {modelStatus?.available ? "Online" : "Fallback"}
+                {modelStatus?.available ? tr("status.online", lang) : tr("status.fallback", lang)}
               </Badge>
             </button>
 
@@ -263,53 +294,58 @@ export default function App() {
 
         <div className="min-h-0 flex-1 overflow-y-auto">
           <main className="mx-auto w-full max-w-6xl p-6">
-          {apiError && (
-            <div className="mb-4 rounded-lg border border-red-600/30 bg-red-500/10 px-4 py-3 text-sm text-red-700 dark:border-red-400/30 dark:text-red-400">
-              Backend connection error: {apiError}. Ensure FastAPI is running on port 8000.
-            </div>
-          )}
+            {apiError && (
+              <div className="mb-4 rounded-lg border border-red-600/30 bg-red-500/10 px-4 py-3 text-sm text-red-700 dark:border-red-400/30 dark:text-red-400">
+                Backend connection error: {apiError}. Ensure FastAPI is running on port 8000.
+              </div>
+            )}
 
-          {page === "overview" && (
-            <OverviewPage overview={overview} workflows={workflows} onNavigate={navigate} />
-          )}
-          {page === "workflows" && (
-            <WorkflowsPage
-              workflows={workflows}
-              selectedWorkflowId={selectedWorkflowId}
-              onSelectWorkflow={setSelectedWorkflowId}
-              onRefresh={refreshAll}
-              onNavigate={navigate}
-            />
-          )}
-          {page === "builder" && <BuilderPage onCreated={refreshAll} onNavigate={navigate} />}
-          {page === "run" && (
-            <RunWorkflowPage
-              workflows={workflows}
-              workspaces={workspaces}
-              initialWorkflowId={selectedWorkflowId}
-              onRefreshAll={refreshAll}
-            />
-          )}
-          {page === "history" && (
-            <HistoryPage
-              runs={runs}
-              workflows={workflows}
-              workspaces={workspaces}
-              onRefresh={refreshAll}
-            />
-          )}
-          {page === "trust" && (
-            <TrustCenterPage workflows={workflows} initialWorkflowId={selectedWorkflowId} />
-          )}
-          {page === "settings" && (
-            <SettingsPage
-              modelStatus={modelStatus}
-              workspaces={workspaces}
-              theme={theme}
-              onToggleTheme={handleToggleTheme}
-              onRefreshAll={refreshAll}
-            />
-          )}
+            {page === "overview" && (
+              <OverviewPage overview={overview} workflows={workflows} onNavigate={navigate} />
+            )}
+            {page === "workflows" && (
+              <WorkflowsPage
+                workflows={workflows}
+                selectedWorkflowId={selectedWorkflowId}
+                lang={lang}
+                onSelectWorkflow={setSelectedWorkflowId}
+                onRefresh={refreshAll}
+                onNavigate={navigate}
+              />
+            )}
+            {page === "gallery" && <GalleryPage lang={lang} onRefresh={refreshAll} />}
+            {page === "builder" && <BuilderPage onCreated={refreshAll} onNavigate={navigate} />}
+            {page === "run" && (
+              <RunWorkflowPage
+                workflows={workflows}
+                workspaces={workspaces}
+                initialWorkflowId={selectedWorkflowId}
+                lang={lang}
+                onRefreshAll={refreshAll}
+              />
+            )}
+            {page === "history" && (
+              <HistoryPage
+                runs={runs}
+                workflows={workflows}
+                workspaces={workspaces}
+                onRefresh={refreshAll}
+              />
+            )}
+            {page === "trust" && (
+              <TrustCenterPage workflows={workflows} initialWorkflowId={selectedWorkflowId} />
+            )}
+            {page === "settings" && (
+              <SettingsPage
+                modelStatus={modelStatus}
+                workspaces={workspaces}
+                theme={theme}
+                lang={lang}
+                onToggleTheme={handleToggleTheme}
+                onToggleLang={handleToggleLang}
+                onRefreshAll={refreshAll}
+              />
+            )}
           </main>
         </div>
       </div>

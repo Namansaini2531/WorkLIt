@@ -1,0 +1,73 @@
+{
+  "schema_version": "1.0",
+  "source": "bundled_offline",
+  "workflows": [
+    {
+      "id": "assignment-submission-assistant",
+      "name": "Assignment Submission Assistant",
+      "version": "2.0.0",
+      "author": "Worklet Core Team",
+      "description": "Detects Windows folders & layout, locates assignment items (flagging newer versions and asking when items are missing), copies and renames files per naming pattern, builds a ZIP bundle, receipt, and .eml email draft, and supports hash-verified undo.",
+      "permission_summary": [
+        "read_files",
+        "create_folders",
+        "copy_files",
+        "write_files",
+        "open_external"
+      ],
+      "risk_level": "high",
+      "checksum": "4ae829686b5be3b8d08b906f1b40c46a6999f4f756e89a5fa0e77c565c5614c7",
+      "download_url": "registry://packages/assignment-submission-assistant-2.0.0.worklet",
+      "filename": "assignment-submission-assistant-2.0.0.worklet",
+      "platforms": [
+        "windows",
+        "macos",
+        "linux"
+      ],
+      "trust_summary": null
+    },
+    {
+      "id": "project-analyzer",
+      "name": "Developer Project Analyzer",
+      "version": "1.0.0",
+      "author": "Worklet Core Team",
+      "description": "Safely inspects a local software repository without executing scripts or installing packages, identifies languages and components, generates a project summary and suggested README, and writes documentation only after explicit preview approval.",
+      "permission_summary": [
+        "read_files",
+        "write_files"
+      ],
+      "risk_level": "medium",
+      "checksum": "599491ef88b3e85448d1289cf9920fae5ec92ca830e4a87d30e74f65acf33d8d",
+      "download_url": "registry://packages/project-analyzer-1.0.0.worklet",
+      "filename": "project-analyzer-1.0.0.worklet",
+      "platforms": [
+        "windows",
+        "macos",
+        "linux"
+      ],
+      "trust_summary": null
+    },
+    {
+      "id": "study-organizer",
+      "name": "Study Folder Organizer",
+      "version": "1.0.0",
+      "author": "Worklet Core Team",
+      "description": "Scans a messy study folder (PDF, DOCX, TXT, and images), extracts safe text excerpts, classifies documents by subject via local AI or deterministic rules, previews every move, and records a reversible undo journal.",
+      "permission_summary": [
+        "read_files",
+        "create_folders",
+        "move_files"
+      ],
+      "risk_level": "medium",
+      "checksum": "6ed09fed1e4f16dd7fb622170d0d72210cbcd6bcbe151a5328cd15faa29be7cc",
+      "download_url": "registry://packages/study-organizer-1.0.0.worklet",
+      "filename": "study-organizer-1.0.0.worklet",
+      "platforms": [
+        "windows",
+        "macos",
+        "linux"
+      ],
+      "trust_summary": null
+    }
+  ]
+}

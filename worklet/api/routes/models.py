@@ -36,6 +36,9 @@ def get_model_status(db: Session = Depends(get_db)):
         ollama_base_url=cfg.ollama_base_url,
         gemini_model=cfg.gemini_model,
         groq_model=cfg.groq_model,
+        openai_compat_base_url=cfg.openai_compat_base_url,
+        openai_compat_model=cfg.openai_compat_model,
+        openai_compat_api_key_env=cfg.openai_compat_api_key_env,
         timeout_seconds=cfg.timeout_seconds,
     )
     status = adapter.check_status()
@@ -51,6 +54,9 @@ def get_model_status(db: Session = Depends(get_db)):
         "groq_model": cfg.groq_model,
         "groq_key_configured": settings.has_groq_key(),
         "groq_key_masked": settings.get_masked_key("GROQ_API_KEY"),
+        "openai_compat_base_url": cfg.openai_compat_base_url,
+        "openai_compat_model": cfg.openai_compat_model,
+        "openai_compat_api_key_env": cfg.openai_compat_api_key_env,
         "timeout_seconds": cfg.timeout_seconds,
         "allow_fallback": cfg.allow_fallback,
         "fallback_ready": True,
@@ -128,6 +134,9 @@ def update_model_config(payload: ModelConfigUpdate, db: Session = Depends(get_db
     cfg.ollama_base_url = payload.ollama_base_url
     cfg.gemini_model = payload.gemini_model
     cfg.groq_model = payload.groq_model
+    cfg.openai_compat_base_url = payload.openai_compat_base_url
+    cfg.openai_compat_model = payload.openai_compat_model
+    cfg.openai_compat_api_key_env = payload.openai_compat_api_key_env
     cfg.timeout_seconds = payload.timeout_seconds
     cfg.allow_fallback = payload.allow_fallback
     db.commit()

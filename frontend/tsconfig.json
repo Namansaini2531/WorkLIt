@@ -14,8 +14,10 @@
     "strict": true,
     "baseUrl": ".",
     "paths": {
-      "@/*": ["./src/*"]
-    }
+      "@/*": ["./src/*"],
+      "@locales/*": ["../locales/*"]
+    },
+    "resolveJsonModule": true
   },
   "include": ["src"]
 }

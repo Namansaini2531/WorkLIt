@@ -134,6 +134,25 @@ class SecurityGuard:
                 return False, "Missing required permission: read_files"
             return True, "Authorized by read_files + move_files"
 
+        if op_type in ("copy", "rename"):
+            if op_type == "copy" and "copy_files" not in perm_set:
+                return False, "Missing required permission: copy_files"
+            if op_type == "rename" and not ({"move_files", "copy_files"} & perm_set):
+                return False, "Missing required permission: move_files or copy_files"
+            if "read_files" not in perm_set:
+                return False, "Missing required permission: read_files"
+            return True, f"Authorized for {op_type}"
+
+        if op_type == "create_zip":
+            if "write_files" not in perm_set:
+                return False, "Missing required permission: write_files"
+            return True, "Authorized by write_files"
+
+        if op_type == "open_external":
+            if "open_external" not in perm_set:
+                return False, "Missing required permission: open_external"
+            return True, "Authorized by open_external (requires high-risk confirmation)"
+
         if op_type == "create_folder":
             if "create_folders" not in perm_set:
                 return False, "Missing required permission: create_folders"

@@ -54,6 +54,8 @@ export interface Workflow {
   };
   created_at: string;
   updated_at: string;
+  needs_consent?: boolean;
+  permissions_hash?: string | null;
   permissions: WorkflowPermission[];
 }
 
@@ -95,6 +97,12 @@ export interface Workspace {
 export interface ExecutionOperation {
   id: string;
   op_type: string;
+  risk_tier: "low" | "medium" | "high";
+  approved: boolean | null;
+  high_risk_confirmed: boolean;
+  is_undoable: boolean;
+  version_flag: string | null;
+  file_sha256: string | null;
   source_relpath: string | null;
   destination_relpath: string;
   category: string;
@@ -136,12 +144,15 @@ export interface ExecutionRun {
   workflow_id: string;
   workspace_id: string;
   status: string;
+  is_dry_run: boolean;
+  language: "en" | "hi";
   model_provider_used: string;
   model_name_used: string;
   used_fallback: boolean;
   fallback_reason: string | null;
   scan_summary: {
     workspace_name?: string;
+    layout_type?: string;
     total_scanned?: number;
     skipped_count?: number;
     directory_tree?: string[];
@@ -157,9 +168,25 @@ export interface ExecutionRun {
     }[];
   };
   plan_summary: Record<string, unknown>;
+  risk_summary: { low?: number; medium?: number; high?: number; blocked?: number };
+  needs_input_json: {
+    status: string;
+    missing_items: {
+      item: string;
+      extensions: string[];
+      question: string;
+      options: string[];
+    }[];
+    matched_items: Record<string, { filename: string; relpath: string; confidence: number }>;
+    available_files: string[];
+  } | null;
+  context_report_id: string | null;
+  chain_run_id: string | null;
+  blocked_events_count: number;
   execution_report: {
     completed?: number;
     skipped?: number;
+    blocked?: number;
     failed?: number;
     backups_created?: number;
     errors?: string[];
@@ -237,6 +264,9 @@ export interface TrustCard {
     message: string;
     structured_output_validation: boolean;
     fallback_status: string;
+    golden_cases_status?: string;
+    golden_cases_details?: string;
+    golden_cases_at?: string | null;
   };
   package_integrity: {
     has_package: boolean;
@@ -249,7 +279,7 @@ export interface TrustCard {
 }
 
 export interface ModelStatus {
-  provider: "ollama" | "gemini" | "groq" | "fallback";
+  provider: "ollama" | "gemini" | "groq" | "openai_compat" | "simulated_attacker" | "fallback";
   model_name: string;
   available: boolean;
   message: string;
@@ -260,9 +290,98 @@ export interface ModelStatus {
   groq_model: string;
   groq_key_configured: boolean;
   groq_key_masked: string | null;
+  openai_compat_base_url: string;
+  openai_compat_model: string;
+  openai_compat_api_key_env: string;
   timeout_seconds: number;
   allow_fallback: boolean;
   fallback_ready: boolean;
+}
+
+export interface ContextReportData {
+  id?: string;
+  workspace_path: string;
+  layout_type: string;
+  known_folders: Record<string, { path: string; exists: boolean; onedrive_redirected: boolean }>;
+  candidate_workspaces?: { name: string; path: string }[];
+  installed_apps: Record<string, { name: string; detected: boolean; path: string | null; source: string }>;
+  summary: {
+    layout_type?: string;
+    folders_found?: number;
+    apps_detected?: number;
+    doc_conversion_available?: boolean;
+    root_files?: number;
+    total_files?: number;
+  };
+}
+
+export interface AuditEventItem {
+  id: string;
+  run_id: string | null;
+  chain_run_id: string | null;
+  step: string;
+  action: string;
+  status: string;
+  risk_tier: string;
+  event_key: string;
+  blocked_code: string | null;
+  is_blocked: boolean;
+  message: string;
+  message_en: string;
+  message_hi: string;
+  ai_reason: string;
+  reason_source: string;
+  created_at: string;
+}
+
+export interface PermissionPromptPayload {
+  package_id: string;
+  workflow_id: string;
+  workflow_slug: string;
+  workflow_name: string;
+  version: string;
+  package_checksum: string;
+  permissions_hash: string;
+  needs_consent: boolean;
+  permissions: {
+    permission: string;
+    risk_level: "low" | "medium" | "high";
+    description_en: string;
+    description_hi: string;
+    description: string;
+  }[];
+  steps: { step_type: string; name: string; description: string }[];
+}
+
+export interface GalleryEntry {
+  id: string;
+  name: string;
+  version: string;
+  author: string;
+  description: string;
+  permission_summary: string[];
+  risk_level: string;
+  checksum: string;
+  download_url: string;
+  filename: string;
+  platforms: string[];
+  trust_summary: Record<string, unknown> | null;
+}
+
+export interface WorkflowChainItem {
+  id: string;
+  slug: string;
+  name: string;
+  description: string;
+  stages: { order: number; workflow_slug: string; label: string }[];
+}
+
+export interface ProfileSettings {
+  profile_name: string;
+  data_dir: string;
+  language: "en" | "hi";
+  allow_delete_to_trash: boolean;
+  theme: "dark" | "light";
 }
 
 export interface OverviewData {

@@ -49,22 +49,73 @@ def reset_engine() -> None:
     _SessionLocal = None
 
 
+SCHEMA_VERSION = "2.0.0"
+
+_SQLITE_COLUMN_MIGRATIONS: dict[str, list[tuple[str, str]]] = {
+    "model_configurations": [
+        ("groq_model", "VARCHAR(120) DEFAULT 'llama-3.3-70b-versatile'"),
+        ("openai_compat_base_url", "VARCHAR(255) DEFAULT 'https://api.groq.com/openai/v1'"),
+        ("openai_compat_model", "VARCHAR(120) DEFAULT 'llama-3.3-70b-versatile'"),
+        ("openai_compat_api_key_env", "VARCHAR(64) DEFAULT 'GROQ_API_KEY'"),
+    ],
+    "workflows": [
+        ("needs_consent", "BOOLEAN DEFAULT 0"),
+        ("permissions_hash", "VARCHAR(64)"),
+    ],
+    "workflow_packages": [
+        ("package_format", "VARCHAR(20) DEFAULT 'worklet'"),
+        ("permissions_hash", "VARCHAR(64)"),
+        ("pending_consent", "BOOLEAN DEFAULT 0"),
+    ],
+    "execution_runs": [
+        ("is_dry_run", "BOOLEAN DEFAULT 0"),
+        ("language", "VARCHAR(8) DEFAULT 'en'"),
+        ("risk_summary", "JSON DEFAULT '{}'"),
+        ("needs_input_json", "JSON"),
+        ("context_report_id", "VARCHAR(32)"),
+        ("chain_run_id", "VARCHAR(32)"),
+        ("blocked_events_count", "INTEGER DEFAULT 0"),
+    ],
+    "execution_operations": [
+        ("risk_tier", "VARCHAR(16) DEFAULT 'medium'"),
+        ("approved", "BOOLEAN"),
+        ("high_risk_confirmed", "BOOLEAN DEFAULT 0"),
+        ("is_undoable", "BOOLEAN DEFAULT 1"),
+        ("version_flag", "VARCHAR(120)"),
+        ("file_sha256", "VARCHAR(64)"),
+    ],
+    "undo_journals": [
+        ("created_file_sha256", "VARCHAR(64)"),
+        ("modified_by_user_warning", "BOOLEAN DEFAULT 0"),
+    ],
+}
+
+
 def _ensure_sqlite_columns(engine) -> None:
-    """Apply lightweight additive column migrations for existing local SQLite databases."""
+    """Apply lightweight additive column migrations and record schema version marker."""
     if not str(engine.url).startswith("sqlite"):
         return
     with engine.begin() as conn:
-        cols = {
-            row[1]
-            for row in conn.execute(text("PRAGMA table_info(model_configurations)")).fetchall()
-        }
-        if cols and "groq_model" not in cols:
-            conn.execute(
-                text(
-                    "ALTER TABLE model_configurations "
-                    "ADD COLUMN groq_model VARCHAR(120) DEFAULT 'llama-3.3-70b-versatile'"
-                )
-            )
+        for table, columns in _SQLITE_COLUMN_MIGRATIONS.items():
+            cols = {
+                row[1]
+                for row in conn.execute(text(f"PRAGMA table_info({table})")).fetchall()
+            }
+            if not cols:
+                continue
+            for col_name, col_def in columns:
+                if col_name not in cols:
+                    conn.execute(
+                        text(f"ALTER TABLE {table} ADD COLUMN {col_name} {col_def}")
+                    )
+        conn.execute(
+            text(
+                "INSERT INTO schema_meta (key, value, updated_at) "
+                "VALUES ('schema_version', :ver, CURRENT_TIMESTAMP) "
+                "ON CONFLICT(key) DO UPDATE SET value = :ver, updated_at = CURRENT_TIMESTAMP"
+            ),
+            {"ver": SCHEMA_VERSION},
+        )
 
 
 def init_db(db_url: str | None = None) -> None:

@@ -1,0 +1,22 @@
+{
+  "schema_version": "1.0",
+  "slug": "organize-then-submit",
+  "name": "Organize, then Submit",
+  "description": "Organizes messy study files by subject, then feeds the organized folder into Assignment Submission Assistant with per-stage preview, approval, and reverse undo.",
+  "stages": [
+    {
+      "order": 1,
+      "workflow_slug": "study-organizer",
+      "label": "Organize Study Folder",
+      "output_key": "organized_workspace_id"
+    },
+    {
+      "order": 2,
+      "workflow_slug": "assignment-submission-assistant",
+      "label": "Prepare Assignment Submission",
+      "input_mapping": {
+        "workspace_id": "organized_workspace_id"
+      }
+    }
+  ]
+}

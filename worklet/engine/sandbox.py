@@ -5,8 +5,17 @@ from __future__ import annotations
 import os
 import re
 from pathlib import Path
+from typing import Callable
 
 from worklet.config import PROJECT_ROOT, get_settings
+from worklet.engine.windows_fs import (
+    WINDOWS_MAX_PATH,
+    is_onedrive_placeholder,
+    is_reparse_point,
+    is_unc_or_device_path,
+    validate_windows_component,
+    validate_windows_path_length,
+)
 
 
 class SandboxError(PermissionError):
@@ -72,12 +81,22 @@ def is_sensitive_location(path: Path) -> bool:
 class WorkspaceSandbox:
     """Enforces strict filesystem containment inside a single approved workspace."""
 
-    def __init__(self, workspace_root: str | Path) -> None:
+    def __init__(
+        self,
+        workspace_root: str | Path,
+        *,
+        stat_fn: Callable[[Path], os.stat_result] = os.lstat,
+        check_max_path: bool = True,
+    ) -> None:
         raw = Path(workspace_root)
+        if is_unc_or_device_path(str(workspace_root)):
+            raise SandboxError(f"UNC or network workspace paths are denied: {workspace_root}")
         if not raw.exists() or not raw.is_dir():
             raise SandboxError(f"Workspace directory does not exist: {workspace_root}")
-        if raw.is_symlink():
-            raise SandboxError("Workspace root itself cannot be a symbolic link.")
+        if is_reparse_point(raw, stat_fn=stat_fn):
+            raise SandboxError("Workspace root itself cannot be a symbolic link or junction (reparse point).")
+        self.stat_fn = stat_fn
+        self.check_max_path = check_max_path
         self.root = raw.resolve()
         if is_sensitive_location(self.root):
             raise SandboxError(f"Access to sensitive directory is denied: {self.root}")
@@ -91,36 +110,46 @@ class WorkspaceSandbox:
     def resolve_safe_path(
         self, rel_or_subpath: str, *, allow_nonexistent: bool = True
     ) -> Path:
-        """Resolve a relative path inside the workspace, rejecting traversal and symlink escapes."""
+        """Resolve a relative path inside the workspace, rejecting traversal, junctions, symlinks, and Windows hazards."""
         if not rel_or_subpath or "\x00" in rel_or_subpath:
             raise SandboxError("Invalid or empty path.")
 
         cleaned = rel_or_subpath.strip()
-        if cleaned.startswith("\\\\") or cleaned.startswith("//"):
+        if is_unc_or_device_path(cleaned):
             raise SandboxError(f"UNC or network paths are not permitted: {rel_or_subpath}")
         if _WINDOWS_DRIVE_RE.match(cleaned) or os.path.isabs(cleaned):
             raise SandboxError(f"Absolute paths are not permitted inside workspace operations: {rel_or_subpath}")
 
-        norm_parts = Path(cleaned).parts
+        norm_parts = Path(cleaned.replace("\\", "/")).parts
         if any(part == ".." for part in norm_parts):
             raise SandboxError(f"Path traversal ('..') detected: {rel_or_subpath}")
-        if any(part in {".git", ".env", ".ssh"} for part in norm_parts):
+        if any(part.lower() in {".git", ".env", ".ssh"} for part in norm_parts):
             raise SandboxError(f"Access to protected path component is denied: {rel_or_subpath}")
 
-        candidate = self.root / cleaned
+        for part in norm_parts:
+            if part in ("", "."):
+                continue
+            ok, err = validate_windows_component(part)
+            if not ok:
+                raise SandboxError(f"{err} (in '{rel_or_subpath}')")
 
-        # Check every existing ancestor / component for symlink escapes
+        candidate = self.root.joinpath(*[p for p in norm_parts if p not in ("", ".")])
+
+        # Check every existing ancestor / component for symlinks & NTFS reparse points (junctions)
         current = self.root
         for part in norm_parts:
             if part in ("", "."):
                 continue
             current = current / part
-            if current.is_symlink():
-                target = current.resolve()
-                if not target.is_relative_to(self.root):
-                    raise SandboxError(
-                        f"Symbolic link escape rejected: {rel_or_subpath} -> {target}"
-                    )
+            if is_reparse_point(current, stat_fn=self.stat_fn):
+                raise SandboxError(
+                    f"Reparse point / junction / symbolic link rejected: {rel_or_subpath}"
+                )
+
+        if self.check_max_path:
+            len_ok, len_err = validate_windows_path_length(candidate, WINDOWS_MAX_PATH)
+            if not len_ok:
+                raise SandboxError(len_err or "Path exceeds Windows MAX_PATH.")
 
         resolved = candidate.resolve()
         if not resolved.is_relative_to(self.root):
@@ -132,6 +161,10 @@ class WorkspaceSandbox:
         if not allow_nonexistent and not resolved.exists():
             raise SandboxError(f"Target path does not exist: {rel_or_subpath}")
         return resolved
+
+    def is_placeholder(self, path: Path) -> bool:
+        """Check whether a file inside this sandbox is an online-only OneDrive placeholder."""
+        return is_onedrive_placeholder(path, stat_fn=self.stat_fn)
 
     def to_relpath(self, path: Path) -> str:
         """Convert an absolute path inside the workspace to normalized POSIX-style relpath."""

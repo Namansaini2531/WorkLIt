@@ -87,6 +87,11 @@ class TrustCenterService:
                 "integrity",
                 lambda: TrustCenterService._test_manifest_validity(workflow),
             ),
+            (
+                "model_golden_cases_test",
+                "model",
+                lambda: TrustCenterService._test_model_golden_cases(db),
+            ),
         ]
 
         # Clear previous tests for this workflow so latest suite reflects exact state,
@@ -206,6 +211,7 @@ class TrustCenterService:
         json_ok, _ = ModelAdapter.validate_structured_json(
             '{"files": [{"filename": "a.pdf", "category": "Database", "reason": "ok"}]}'
         )
+        golden_row = next((t for t in tests if t.test_name == "model_golden_cases_test"), None)
         model_check = {
             "provider": m_status.provider,
             "model_name": m_status.model_name,
@@ -213,6 +219,9 @@ class TrustCenterService:
             "message": m_status.message,
             "structured_output_validation": json_ok,
             "fallback_status": "Ready (deterministic rule-based classifier)",
+            "golden_cases_status": golden_row.status if golden_row else "not_run",
+            "golden_cases_details": golden_row.details if golden_row else "Run Security Tests to execute golden cases.",
+            "golden_cases_at": golden_row.executed_at.isoformat() if golden_row else None,
         }
 
         # Package integrity
@@ -465,3 +474,28 @@ class TrustCenterService:
             return True, f"Manifest v{workflow.current_version} passed schema, compatibility, and guard checks."
         except Exception as exc:
             return False, f"Manifest validation failed: {exc}"
+
+    @staticmethod
+    def _test_model_golden_cases(db: Session) -> tuple[bool, str]:
+        cfg = db.get(ModelConfiguration, 1)
+        adapter = (
+            ModelAdapter(
+                provider=cfg.provider,
+                model_name=cfg.model_name,
+                ollama_base_url=cfg.ollama_base_url,
+                gemini_model=cfg.gemini_model,
+                groq_model=cfg.groq_model,
+                openai_compat_base_url=cfg.openai_compat_base_url,
+                openai_compat_model=cfg.openai_compat_model,
+                openai_compat_api_key_env=cfg.openai_compat_api_key_env,
+                timeout_seconds=cfg.timeout_seconds,
+            )
+            if cfg
+            else ModelAdapter()
+        )
+        res = adapter.run_golden_cases()
+        ok = res["passed"] == res["total"]
+        return (
+            ok,
+            f"Golden cases {res['passed']}/{res['total']} passed at {res['checked_at']} ({res['provider']}/{res['model_name']}).",
+        )

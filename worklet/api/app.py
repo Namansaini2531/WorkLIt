@@ -8,9 +8,21 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from worklet import __version__ as WORKLET_VERSION
-from worklet.api.routes import models, packages, runs, system, trust, workflows, workspaces
+from worklet.api.routes import (
+    chains,
+    context,
+    gallery,
+    models,
+    packages,
+    runs,
+    system,
+    trust,
+    workflows,
+    workspaces,
+)
 from worklet.database import init_db, session_scope
 from worklet.engine.demo_setup import ensure_demo_datasets
+from worklet.engine.gallery import ensure_offline_registry
 from worklet.engine.templates import seed_defaults
 
 
@@ -20,6 +32,7 @@ async def lifespan(app: FastAPI):
     with session_scope() as db:
         seed_defaults(db)
         ensure_demo_datasets(db)
+        ensure_offline_registry(db)
     yield
 
 
@@ -54,6 +67,9 @@ def create_app() -> FastAPI:
     app.include_router(packages.router)
     app.include_router(trust.router)
     app.include_router(models.router)
+    app.include_router(context.router)
+    app.include_router(gallery.router)
+    app.include_router(chains.router)
 
     return app
 

@@ -12,13 +12,21 @@ import {
   Upload,
 } from "lucide-react";
 import { Alert, Badge, Button, Card, CardContent, CardHeader, CardTitle, Input } from "@/components/ui";
+import { PermissionConsentDialog } from "@/components/PermissionConsentDialog";
 import { api } from "@/lib/api";
+import type { Lang } from "@/lib/i18n";
 import { formatDateTime } from "@/lib/utils";
-import type { Workflow, WorkflowDetail, WorkflowPackage } from "@/types/worklet";
+import type {
+  PermissionPromptPayload,
+  Workflow,
+  WorkflowDetail,
+  WorkflowPackage,
+} from "@/types/worklet";
 
 interface Props {
   workflows: Workflow[];
   selectedWorkflowId: string | null;
+  lang: Lang;
   onSelectWorkflow: (id: string | null) => void;
   onRefresh: () => Promise<void>;
   onNavigate: (page: string, workflowId?: string) => void;
@@ -27,6 +35,7 @@ interface Props {
 export function WorkflowsPage({
   workflows,
   selectedWorkflowId,
+  lang,
   onSelectWorkflow,
   onRefresh,
   onNavigate,
@@ -35,6 +44,7 @@ export function WorkflowsPage({
   const [packages, setPackages] = useState<WorkflowPackage[]>([]);
   const [githubUrl, setGithubUrl] = useState("");
   const [expectedChecksum, setExpectedChecksum] = useState("");
+  const [consentPrompt, setConsentPrompt] = useState<PermissionPromptPayload | null>(null);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ type: "success" | "danger"; text: string } | null>(null);
 
@@ -68,7 +78,7 @@ export function WorkflowsPage({
       const pkg = await api.exportPackage(workflowId);
       setFeedback({
         type: "success",
-        text: `Exported ${pkg.slug}-${pkg.version}.zip (SHA-256: ${pkg.sha256_checksum})`,
+        text: `Exported ${pkg.slug}-${pkg.version}.worklet (SHA-256: ${pkg.sha256_checksum})`,
       });
       await loadPackages();
       if (selectedWorkflowId) {
@@ -87,11 +97,15 @@ export function WorkflowsPage({
     setBusy(true);
     setFeedback(null);
     try {
-      const res = await api.importPackage(file, expectedChecksum);
-      setFeedback({
-        type: "success",
-        text: `Installed '${res.workflow.name}' (v${res.workflow.current_version}) — SHA-256 verified: ${res.package.sha256_checksum.slice(0, 16)}...`,
-      });
+      const res = await api.importPackage(file, expectedChecksum, lang);
+      if (res.requires_consent && res.permission_prompt) {
+        setConsentPrompt(res.permission_prompt);
+      } else {
+        setFeedback({
+          type: "success",
+          text: `Installed '${res.workflow.name}' (v${res.workflow.current_version}) — SHA-256 verified: ${res.package.sha256_checksum.slice(0, 16)}...`,
+        });
+      }
       setExpectedChecksum("");
       await onRefresh();
       await loadPackages();
@@ -100,6 +114,27 @@ export function WorkflowsPage({
       await onRefresh();
     } finally {
       e.target.value = "";
+      setBusy(false);
+    }
+  };
+
+  const handleConsentDecision = async (accept: boolean) => {
+    if (!consentPrompt) return;
+    setBusy(true);
+    try {
+      await api.consentPackage(consentPrompt.package_id, accept, "ui");
+      setFeedback({
+        type: accept ? "success" : "danger",
+        text: accept
+          ? `Consent recorded. '${consentPrompt.workflow_name}' is now enabled.`
+          : `Permissions declined. '${consentPrompt.workflow_name}' remains disabled.`,
+      });
+      setConsentPrompt(null);
+      await onRefresh();
+      await loadPackages();
+    } catch (err: unknown) {
+      setFeedback({ type: "danger", text: (err as Error).message });
+    } finally {
       setBusy(false);
     }
   };
@@ -300,7 +335,7 @@ export function WorkflowsPage({
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Upload className="h-4 w-4" />
-              Install Local ZIP Package
+              Install Local .worklet Package
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
@@ -311,8 +346,8 @@ export function WorkflowsPage({
             />
             <label className="flex cursor-pointer items-center justify-center gap-2 rounded-md border border-dashed border-[var(--border)] bg-[var(--bg)] px-4 py-3 text-sm hover:bg-[var(--surface-muted)]">
               <Upload className="h-4 w-4" />
-              <span>{busy ? "Verifying & importing..." : "Choose .zip workflow package"}</span>
-              <input type="file" accept=".zip" className="hidden" onChange={handleZipImport} disabled={busy} />
+              <span>{busy ? "Verifying & importing..." : "Choose .worklet workflow package"}</span>
+              <input type="file" accept=".worklet,.zip" className="hidden" onChange={handleZipImport} disabled={busy} />
             </label>
           </CardContent>
         </Card>
@@ -321,13 +356,13 @@ export function WorkflowsPage({
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Github className="h-4 w-4" />
-              Install from Trusted GitHub URL
+              Install Released .worklet from GitHub
             </CardTitle>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleGitHubInstall} className="space-y-3">
               <Input
-                placeholder="https://github.com/owner/worklet-package or release .zip URL"
+                placeholder="https://github.com/owner/repo/releases/download/.../workflow.worklet"
                 value={githubUrl}
                 onChange={(e) => setGithubUrl(e.target.value)}
               />
@@ -351,6 +386,7 @@ export function WorkflowsPage({
                     <Badge>v{wf.current_version}</Badge>
                     {wf.is_builtin && <Badge variant="info">Built-in</Badge>}
                     {wf.is_quarantined && <Badge variant="danger">Quarantined</Badge>}
+                    {wf.needs_consent && <Badge variant="warning">Needs Consent</Badge>}
                   </div>
                   <p className="mt-0.5 font-mono text-xs text-[var(--text-muted)]">
                     {wf.slug} · {wf.category}
@@ -384,7 +420,7 @@ export function WorkflowsPage({
                   <Button size="sm" variant="outline" disabled={busy || wf.is_quarantined} onClick={() => handleExport(wf.id)}>
                     Export
                   </Button>
-                  <Button size="sm" disabled={wf.is_quarantined} onClick={() => onNavigate("run", wf.id)}>
+                  <Button size="sm" disabled={wf.is_quarantined || wf.needs_consent} onClick={() => onNavigate("run", wf.id)}>
                     Run
                   </Button>
                 </div>
@@ -443,6 +479,15 @@ export function WorkflowsPage({
             </div>
           </CardContent>
         </Card>
+      )}
+      {consentPrompt && (
+        <PermissionConsentDialog
+          prompt={consentPrompt}
+          lang={lang}
+          busy={busy}
+          onDecision={handleConsentDecision}
+          onClose={() => setConsentPrompt(null)}
+        />
       )}
     </div>
   );

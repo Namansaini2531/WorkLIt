@@ -1,4 +1,4 @@
-"""Undo Journal and safe rollback manager."""
+"""Undo Journal and safe hash-verified rollback manager."""
 
 from __future__ import annotations
 
@@ -9,7 +9,9 @@ from pathlib import Path
 
 from sqlalchemy.orm import Session
 
+from worklet.engine.audit import emit_audit_event
 from worklet.engine.sandbox import WorkspaceSandbox
+from worklet.engine.windows_fs import run_with_lock_retry, sha256_file
 from worklet.models.db_models import ExecutionOperation, ExecutionRun, UndoJournal
 
 
@@ -19,12 +21,14 @@ class UndoResult:
     success: bool
     restored_count: int
     failed_count: int
+    skipped_modified_count: int = 0
+    modified_files: list[str] = field(default_factory=list)
     removed_folders: list[str] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
 
 
 class UndoManager:
-    """Handles recording and safely rolling back executed filesystem operations."""
+    """Records executed operations and performs hash-verified, safe rollbacks."""
 
     @staticmethod
     def record_entry(
@@ -37,6 +41,7 @@ class UndoManager:
         destination_path: str,
         backup_path: str | None,
         created_folders: list[str],
+        created_file_sha256: str | None = None,
     ) -> UndoJournal:
         entry = UndoJournal(
             run_id=run_id,
@@ -45,6 +50,7 @@ class UndoManager:
             original_path=original_path,
             destination_path=destination_path,
             backup_path=backup_path,
+            created_file_sha256=created_file_sha256,
             created_folders=created_folders,
             status="recorded",
         )
@@ -53,8 +59,13 @@ class UndoManager:
         return entry
 
     @staticmethod
-    def undo_run(db: Session, run: ExecutionRun) -> UndoResult:
-        """Roll back all recorded operations for a completed or failed run in reverse order."""
+    def undo_run(
+        db: Session,
+        run: ExecutionRun,
+        *,
+        force_remove_modified: bool = False,
+    ) -> UndoResult:
+        """Roll back recorded operations in reverse order, verifying hashes before deleting created files."""
         sandbox = WorkspaceSandbox(run.workspace.path)
         entries = (
             db.query(UndoJournal)
@@ -74,12 +85,19 @@ class UndoManager:
 
         restored = 0
         failed = 0
+        skipped_modified = 0
+        modified_files: list[str] = []
         errors: list[str] = []
         folders_to_prune: set[str] = set()
 
         for entry in entries:
             try:
-                if entry.op_type == "move":
+                if entry.op_type == "open_external":
+                    # External app launches cannot be undone
+                    entry.status = "not_undoable"
+                    continue
+
+                if entry.op_type in ("move", "rename"):
                     if not entry.original_path:
                         raise ValueError("Missing original_path in undo journal entry.")
 
@@ -97,7 +115,10 @@ class UndoManager:
                         )
 
                     if dest_abs.exists():
-                        shutil.move(str(dest_abs), str(orig_abs))
+                        run_with_lock_retry(
+                            lambda: shutil.move(str(dest_abs), str(orig_abs)),
+                            path_label=entry.destination_path,
+                        )
                     elif entry.backup_path and Path(entry.backup_path).exists():
                         shutil.copy2(entry.backup_path, str(orig_abs))
                     else:
@@ -105,7 +126,16 @@ class UndoManager:
                             f"Neither destination '{entry.destination_path}' nor backup exists."
                         )
 
-                elif entry.op_type == "write_file":
+                elif entry.op_type == "delete":
+                    if entry.original_path and entry.backup_path and Path(entry.backup_path).exists():
+                        orig_abs = sandbox.resolve_safe_path(
+                            entry.original_path, allow_nonexistent=True
+                        )
+                        orig_abs.parent.mkdir(parents=True, exist_ok=True)
+                        if not orig_abs.exists():
+                            shutil.move(entry.backup_path, str(orig_abs))
+
+                elif entry.op_type in ("copy", "write_file", "create_zip"):
                     dest_abs = sandbox.resolve_safe_path(
                         entry.destination_path, allow_nonexistent=True
                     )
@@ -113,7 +143,29 @@ class UndoManager:
                         dest_abs.parent.mkdir(parents=True, exist_ok=True)
                         shutil.copy2(entry.backup_path, str(dest_abs))
                     elif dest_abs.exists():
-                        dest_abs.unlink()
+                        # Verify SHA-256 hash matches what Worklet created before removing!
+                        if entry.created_file_sha256 and not force_remove_modified:
+                            current_hash = sha256_file(dest_abs)
+                            if current_hash != entry.created_file_sha256:
+                                entry.modified_by_user_warning = True
+                                skipped_modified += 1
+                                modified_files.append(entry.destination_path)
+                                emit_audit_event(
+                                    db,
+                                    run_id=run.id,
+                                    chain_run_id=run.chain_run_id,
+                                    step="undo",
+                                    action="skip_modified",
+                                    status="skipped",
+                                    risk_tier="high",
+                                    event_key="audit.undo_modified_warning",
+                                    params={"destination": entry.destination_path},
+                                )
+                                continue
+                        run_with_lock_retry(
+                            lambda: dest_abs.unlink(),
+                            path_label=entry.destination_path,
+                        )
 
                 for folder_rel in entry.created_folders or []:
                     folders_to_prune.add(folder_rel)
@@ -142,18 +194,35 @@ class UndoManager:
             except Exception:
                 pass
 
-        if failed == 0:
+        if failed == 0 and skipped_modified == 0:
             run.status = "undone"
             run.undone_at = datetime.now(timezone.utc)
+        elif failed == 0 and skipped_modified > 0:
+            run.status = "undone"
+            run.undone_at = datetime.now(timezone.utc)
+            run.error_message = f"Skipped {skipped_modified} file(s) modified after creation: {', '.join(modified_files)}"
         else:
             run.error_message = "; ".join(errors)
 
+        emit_audit_event(
+            db,
+            run_id=run.id,
+            chain_run_id=run.chain_run_id,
+            step="undo",
+            action="undo_run",
+            status="ok" if failed == 0 else "error",
+            risk_tier="low",
+            event_key="audit.undo_completed",
+            params={"count": restored},
+        )
         db.commit()
         return UndoResult(
             run_id=run.id,
             success=(failed == 0),
             restored_count=restored,
             failed_count=failed,
+            skipped_modified_count=skipped_modified,
+            modified_files=modified_files,
             removed_folders=removed_folders,
             errors=errors,
         )

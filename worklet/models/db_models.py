@@ -58,6 +58,8 @@ class Workflow(Base):
     quarantine_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     manifest_json: Mapped[dict] = mapped_column(JSON, default=dict)
     source_path: Mapped[str | None] = mapped_column(String(1024), nullable=True)
+    needs_consent: Mapped[bool] = mapped_column(Boolean, default=False)
+    permissions_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow
@@ -128,6 +130,9 @@ class WorkflowPackage(Base):
     sha256_checksum: Mapped[str] = mapped_column(String(64), nullable=False)
     source_type: Mapped[str] = mapped_column(String(40), default="local_export")
     source_url: Mapped[str | None] = mapped_column(String(1024), nullable=True)
+    package_format: Mapped[str] = mapped_column(String(20), default="worklet")
+    permissions_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    pending_consent: Mapped[bool] = mapped_column(Boolean, default=False)
     verified: Mapped[bool] = mapped_column(Boolean, default=True)
     quarantined: Mapped[bool] = mapped_column(Boolean, default=False)
     verification_notes: Mapped[str] = mapped_column(Text, default="")
@@ -152,13 +157,20 @@ class ExecutionRun(Base):
     )
     status: Mapped[str] = mapped_column(
         String(40), default="scanned", index=True
-    )  # scanned, preview_ready, approved, rejected, executing, completed, failed, undone
+    )  # scanned, needs_input, preview_ready, approved, rejected, executing, completed, failed, undone
+    is_dry_run: Mapped[bool] = mapped_column(Boolean, default=False)
+    language: Mapped[str] = mapped_column(String(8), default="en")
     model_provider_used: Mapped[str] = mapped_column(String(64), default="fallback")
     model_name_used: Mapped[str] = mapped_column(String(120), default="deterministic-rules")
     used_fallback: Mapped[bool] = mapped_column(Boolean, default=False)
     fallback_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     scan_summary: Mapped[dict] = mapped_column(JSON, default=dict)
     plan_summary: Mapped[dict] = mapped_column(JSON, default=dict)
+    risk_summary: Mapped[dict] = mapped_column(JSON, default=dict)
+    needs_input_json: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    context_report_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    chain_run_id: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
+    blocked_events_count: Mapped[int] = mapped_column(Integer, default=0)
     execution_report: Mapped[dict] = mapped_column(JSON, default=dict)
     security_warnings: Mapped[list] = mapped_column(JSON, default=list)
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -209,7 +221,13 @@ class ExecutionOperation(Base):
     run_id: Mapped[str] = mapped_column(
         ForeignKey("execution_runs.id", ondelete="CASCADE"), nullable=False, index=True
     )
-    op_type: Mapped[str] = mapped_column(String(40), nullable=False)  # move, create_folder, write_file
+    op_type: Mapped[str] = mapped_column(String(40), nullable=False)  # move, copy, rename, create_folder, write_file, create_zip, open_external, delete
+    risk_tier: Mapped[str] = mapped_column(String(16), default="medium")  # low, medium, high
+    approved: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    high_risk_confirmed: Mapped[bool] = mapped_column(Boolean, default=False)
+    is_undoable: Mapped[bool] = mapped_column(Boolean, default=True)
+    version_flag: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    file_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
     source_relpath: Mapped[str | None] = mapped_column(String(1024), nullable=True)
     destination_relpath: Mapped[str] = mapped_column(String(1024), nullable=False)
     category: Mapped[str] = mapped_column(String(120), default="Uncategorized")
@@ -245,6 +263,8 @@ class UndoJournal(Base):
     original_path: Mapped[str | None] = mapped_column(String(1024), nullable=True)
     destination_path: Mapped[str] = mapped_column(String(1024), nullable=False)
     backup_path: Mapped[str | None] = mapped_column(String(1024), nullable=True)
+    created_file_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    modified_by_user_warning: Mapped[bool] = mapped_column(Boolean, default=False)
     created_folders: Mapped[list] = mapped_column(JSON, default=list)
     status: Mapped[str] = mapped_column(
         String(40), default="recorded"
@@ -291,6 +311,15 @@ class ModelConfiguration(Base):
     )
     gemini_model: Mapped[str] = mapped_column(String(120), default="gemini-2.5-flash")
     groq_model: Mapped[str] = mapped_column(String(120), default="llama-3.3-70b-versatile")
+    openai_compat_base_url: Mapped[str] = mapped_column(
+        String(255), default="https://api.groq.com/openai/v1"
+    )
+    openai_compat_model: Mapped[str] = mapped_column(
+        String(120), default="llama-3.3-70b-versatile"
+    )
+    openai_compat_api_key_env: Mapped[str] = mapped_column(
+        String(64), default="GROQ_API_KEY"
+    )
     timeout_seconds: Mapped[float] = mapped_column(Float, default=20.0)
     allow_fallback: Mapped[bool] = mapped_column(Boolean, default=True)
     updated_at: Mapped[datetime] = mapped_column(
@@ -313,3 +342,125 @@ class ApplicationSettings(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow
     )
+
+
+class SchemaMeta(Base):
+    """Database schema version marker."""
+
+    __tablename__ = "schema_meta"
+
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    value: Mapped[str] = mapped_column(String(120), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
+
+
+class ProfileSettings(Base):
+    """Per-profile preferences and language settings."""
+
+    __tablename__ = "profile_settings"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, default=1)
+    profile_name: Mapped[str] = mapped_column(String(80), default="default")
+    language: Mapped[str] = mapped_column(String(8), default="en")  # en, hi
+    allow_delete_to_trash: Mapped[bool] = mapped_column(Boolean, default=False)
+    theme: Mapped[str] = mapped_column(String(20), default="dark")
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
+
+
+class ConsentRecord(Base):
+    """Explicit user consent keyed by workflow id, version, package checksum, and permissions hash."""
+
+    __tablename__ = "consent_records"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    workflow_id: Mapped[str] = mapped_column(
+        ForeignKey("workflows.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    workflow_slug: Mapped[str] = mapped_column(String(120), nullable=False, index=True)
+    version: Mapped[str] = mapped_column(String(40), nullable=False)
+    package_checksum: Mapped[str] = mapped_column(String(64), nullable=False)
+    permissions_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    permissions_json: Mapped[list] = mapped_column(JSON, default=list)
+    source: Mapped[str] = mapped_column(String(40), default="ui")  # ui, cli, flag
+    consented_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class AuditEvent(Base):
+    """Structured, plain-language bilingual audit & blocked-action log entry."""
+
+    __tablename__ = "audit_events"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    run_id: Mapped[str | None] = mapped_column(
+        ForeignKey("execution_runs.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    chain_run_id: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
+    step: Mapped[str] = mapped_column(String(80), nullable=False)
+    action: Mapped[str] = mapped_column(String(80), nullable=False)
+    status: Mapped[str] = mapped_column(String(32), nullable=False)  # info, ok, skipped, blocked, error
+    risk_tier: Mapped[str] = mapped_column(String(16), default="low")
+    event_key: Mapped[str] = mapped_column(String(100), nullable=False)
+    params_json: Mapped[dict] = mapped_column(JSON, default=dict)
+    blocked_code: Mapped[str | None] = mapped_column(String(48), nullable=True, index=True)
+    message_en: Mapped[str] = mapped_column(Text, default="")
+    message_hi: Mapped[str] = mapped_column(Text, default="")
+    ai_reason_escaped: Mapped[str] = mapped_column(Text, default="")
+    reason_source: Mapped[str] = mapped_column(String(32), default="deterministic")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ContextReport(Base):
+    """Read-only snapshot of detected Windows folders, layout, and installed apps."""
+
+    __tablename__ = "context_reports"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    run_id: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
+    workspace_path: Mapped[str] = mapped_column(String(1024), nullable=False)
+    layout_type: Mapped[str] = mapped_column(String(40), default="flat")  # flat, by-subject, nested
+    known_folders_json: Mapped[dict] = mapped_column(JSON, default=dict)
+    candidate_workspaces_json: Mapped[list] = mapped_column(JSON, default=list)
+    installed_apps_json: Mapped[dict] = mapped_column(JSON, default=dict)
+    summary_json: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class WorkflowChain(Base):
+    """Ordered multi-workflow chain definition with explicit output-to-input mappings."""
+
+    __tablename__ = "workflow_chains"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    slug: Mapped[str] = mapped_column(String(120), nullable=False, unique=True, index=True)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    description: Mapped[str] = mapped_column(Text, default="")
+    stages_json: Mapped[list] = mapped_column(JSON, default=list)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ChainRun(Base):
+    """Execution tracking for a chained workflow sequence (reverse undo supported)."""
+
+    __tablename__ = "chain_runs"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    chain_id: Mapped[str] = mapped_column(
+        ForeignKey("workflow_chains.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("registered_workspaces.id", ondelete="CASCADE"), nullable=False
+    )
+    status: Mapped[str] = mapped_column(
+        String(40), default="running"
+    )  # running, awaiting_stage_approval, completed, failed, undone
+    current_stage: Mapped[int] = mapped_column(Integer, default=0)
+    stage_run_ids_json: Mapped[list] = mapped_column(JSON, default=list)
+    outputs_json: Mapped[dict] = mapped_column(JSON, default=dict)
+    inputs_json: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    undone_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

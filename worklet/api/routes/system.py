@@ -11,14 +11,16 @@ from worklet.database import get_db
 from worklet.engine.ai_adapter import ModelAdapter
 from worklet.models.db_models import (
     ApplicationSettings,
+    AuditEvent,
     ExecutionRun,
     ModelConfiguration,
+    ProfileSettings,
     RegisteredWorkspace,
     TrustTest,
     Workflow,
     WorkflowPackage,
 )
-from worklet.models.schemas import ApplicationSettingsUpdate
+from worklet.models.schemas import ApplicationSettingsUpdate, ProfileSettingsUpdate
 
 router = APIRouter(tags=["System"])
 
@@ -42,6 +44,46 @@ def health_check(db: Session = Depends(get_db)):
         "version": WORKLET_VERSION,
         "workflows_count": wf_count,
     }
+
+
+def _get_or_create_profile(db: Session) -> ProfileSettings:
+    p = db.get(ProfileSettings, 1)
+    if p is None:
+        settings = get_settings()
+        p = ProfileSettings(id=1, profile_name=settings.profile_name, language=settings.worklet_default_lang)
+        db.add(p)
+        db.commit()
+        db.refresh(p)
+    return p
+
+
+@router.get("/api/system/profile")
+def get_profile_settings(db: Session = Depends(get_db)):
+    p = _get_or_create_profile(db)
+    settings = get_settings()
+    return {
+        "profile_name": settings.profile_name,
+        "data_dir": str(settings.data_dir),
+        "language": p.language,
+        "allow_delete_to_trash": p.allow_delete_to_trash,
+        "theme": p.theme,
+    }
+
+
+@router.put("/api/system/profile")
+def update_profile_settings(payload: ProfileSettingsUpdate, db: Session = Depends(get_db)):
+    p = _get_or_create_profile(db)
+    if payload.language is not None:
+        p.language = payload.language
+    if payload.theme is not None:
+        p.theme = payload.theme
+        app_cfg = _get_or_create_settings(db)
+        app_cfg.theme = payload.theme
+    if payload.allow_delete_to_trash is not None:
+        p.allow_delete_to_trash = payload.allow_delete_to_trash
+    db.commit()
+    db.refresh(p)
+    return get_profile_settings(db)
 
 
 @router.get("/api/system/config")
@@ -125,6 +167,7 @@ def get_dashboard_overview(db: Session = Depends(get_db)):
             "pending_approval_runs": pending_runs,
             "recent_tests_passed": passed_tests,
             "recent_tests_failed": failed_tests,
+            "blocked_events": db.query(AuditEvent).filter(AuditEvent.blocked_code.isnot(None)).count(),
         },
         "model_status": {
             "provider": model_status.provider,

@@ -1,90 +1,80 @@
-# Worklet — Intelligent Workflows, Made Portable
+# Worklet v2
 
-**Build Once → Package → Share → Install → Run Safely → Undo**
+Secure, portable, reversible AI-assisted workflow platform for Windows 11.
 
-Worklet is a secure, portable agentic workflow platform for students, developers, college technical clubs, and small teams.
+**Core principle: The model suggests. The code decides.**
 
-**Core Philosophy: The model suggests. The code decides.**
-
-AI models never receive unrestricted filesystem, shell, or terminal access. Every proposed file modification is validated against workspace sandbox boundaries, declared workflow permissions, and collision rules, previewed explicitly to the user, journaled with pre-modification backups, and cleanly reversible.
+> **Rings Integration Note:** Rings has no publicly documented workflow format. Worklet provides an internal `WorkflowSpec` model and a [`RingsAdapter`](worklet/adapters/rings/adapter.py) stub that raises `NotImplementedError`. See [`docs/RINGS_INTEGRATION.md`](docs/RINGS_INTEGRATION.md).
 
 ---
 
-## Key Capabilities
+## What's New in v2
 
-- **Template-Based Workflow Builder**: Create and validate workflows from **Study Folder Organizer** and **Developer Project Analyzer** templates.
-- **Portable `.zip` Packaging + SHA-256 Integrity**: Export workflows with `workflow.json`, `prompts/`, `configuration/`, `tests/`, and `.sha256` checksums; install from local `.zip` or trusted HTTPS GitHub URLs.
-- **Preview-Before-Apply & Undo Journal**: Scan folders read-only, inspect AI (or deterministic offline fallback) classifications, approve or reject changes, and roll back completed runs cleanly.
-- **Trust Center**: Run real adversarial attack tests (path traversal, unauthorized directory access, malicious manifest, prompt-injection indicators, malformed AI JSON, unexpected operations, duplicate filename collisions, permission escalation), live undo roundtrip verification, and package checksum checks.
-- **Offline-Ready AI Integration**: Supports local **Ollama** (`llama3.2:3b` default), optional **Google Gemini** (`GEMINI_API_KEY` env var), and a transparent deterministic rule-based fallback.
-- **pipx-Compatible CLI & React Dashboard**: Full REST API (FastAPI + SQLite), React + Vite + Tailwind CSS UI, and `worklet` CLI.
+- **Windows-First Hardening**: Detects `Downloads`, `Documents`, and `Desktop` via Windows `SHGetKnownFolderPath` (supports OneDrive redirection); blocks NTFS junctions/reparse points (`st_file_attributes`), reserved device names (`CON`, `PRN`, `AUX`, `NUL`, `COM1`–`COM9`, `LPT1`–`LPT9`), invalid chars, trailing dots/spaces, paths over 260 chars, UNC paths, case-insensitive collisions, locked-file retry (`WinError 32`), and online-only OneDrive placeholders.
+- **Flagship Workflow — Assignment Submission Assistant**: `detect_context` → `find_candidates` (picks newest & flags duplicate versions) → `check_completeness` (`NEEDS_INPUT` prompt when missing) → `copy`, rename, ZIP bundle, `RECEIPT.txt`, `.eml` draft (never sends mail), optional high-risk `open_draft` (`NOT UNDOABLE`, separate confirmation), and hash-verified undo.
+- **Risk-Tiered Approvals & `BlockedAction` Audit Log**: Low / Medium / High risk grouping, per-item approval toggles, typed confirmation for high-risk actions, and first-class blocked events (`PATH_OUTSIDE_WORKSPACE`, `INJECTION_SUSPECTED`, `PERMISSION_NOT_DECLARED`, `UNSUPPORTED_OPERATION`, `PACKAGE_REJECTED`).
+- **Plain-Language Bilingual UI & Logs (`EN` / `हिं`)**: Deterministic message catalogs in [`locales/en.json`](locales/en.json) and [`locales/hi.json`](locales/hi.json), self-hosted `Noto Sans Devanagari` font, `--lang hi` CLI flag, and [`REVIEW_NEEDED.md`](REVIEW_NEEDED.md).
+- **Single-File `.worklet` Packages & Versioned Consent**: `checksums.json`, declarative `tests/cases.json` (zero `.py`/executable scripts), zip-slip/zip-bomb/symlink/duplicate-entry quarantine, `ConsentRecord` permission prompt (re-prompts when permissions change), and `--profile` / `WORKLET_HOME` isolation.
+- **OpenAI-Compatible Adapter + Unsafe Action Demo**: Supports Ollama, Gemini, Groq, OpenRouter, LM Studio (`openai_compat`), plus a clearly labelled `SimulatedAttackerModel` test mode.
+- **Workflow Gallery & Chaining**: Bundled offline [`registry/index.json`](registry/index.json) (no fake ratings or install counts) and [`chains/organize-then-submit.json`](chains/organize-then-submit.json) with stage approvals and reverse undo.
 
 ---
 
 ## Quick Start (Windows PowerShell)
 
-### 1. Create virtual environment & install backend dependencies
+### 1. Setup
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-pip install -e . --no-build-isolation --no-deps
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip install -e . --no-build-isolation --no-deps
 Copy-Item .env.example .env
+npm --prefix frontend install
 ```
 
-### 2. Install frontend dependencies
+### 2. Optional AI Configuration
+
+- **Ollama (local, default)**: install Ollama and run `ollama pull llama3.2:3b`.
+- **Gemini / Groq / OpenRouter**: configure `GEMINI_API_KEY`, `GROQ_API_KEY`, or `OPENROUTER_API_KEY` in `.env` or via **Settings → Cloud API Keys**.
+- Works offline without any AI provider via the labelled deterministic fallback.
+
+### 3. Prepare Demo Layouts & Profiles
 
 ```powershell
-Set-Location frontend
-npm install
-Set-Location ..
+.\scripts\demo_setup.ps1
 ```
 
-### 3. Configure AI (Optional — works offline via deterministic fallback)
+Reset anytime with `.\scripts\demo_reset.ps1`.
 
-**Local Ollama (Recommended):**
-```powershell
-# Install Ollama from https://ollama.com/download, then pull the default small model:
-ollama pull llama3.2:3b
-```
+### 4. Start Servers
 
-**Optional Cloud Gemini:**
-Set `GEMINI_API_KEY` and `WORKLET_AI_PROVIDER=gemini` inside `.env` (never commit `.env`).
-
-### 4. Start Backend & Frontend
-
-Terminal 1 (FastAPI):
-```powershell
-.\start-backend.ps1
-```
-
-Terminal 2 (React UI):
-```powershell
-.\start-frontend.ps1
-```
-
-Open `http://localhost:5173` in your browser. API docs are available at `http://127.0.0.1:8000/docs`.
+Terminal 1: `.\start-backend.ps1` (http://127.0.0.1:8000, docs at `/docs`)
+Terminal 2: `.\start-frontend.ps1` (http://localhost:5173)
 
 ---
 
-## Worklet CLI Commands
+## CLI Commands
 
 ```powershell
-worklet list
-worklet create
-worklet package study-organizer
-worklet install .\path\to\package.zip
-worklet run study-organizer --yes
-worklet test study-organizer
+worklet list --profile profileB
+worklet context --workspace .\demo_v2\layout_b_nested
+worklet pack .\workflows\study-organizer
+worklet install .\demo_v2\exports\assignment-submission-assistant-2.0.0.worklet --profile profileB --lang hi
+worklet run assignment-submission-assistant --workspace .\demo_v2\layout_a_downloads --dry-run --lang hi
+worklet chain run organize-then-submit --workspace .\demo_v2\layout_a_downloads
+worklet test assignment-submission-assistant
 worklet history
-worklet undo <run-id>
+worklet undo <run-id-or-chain-run-id>
 ```
 
 ---
 
-## Running Tests
+## Tests & Compliance Docs
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -v
 ```
+
+- Compliance matrix: [`docs/RP3_COMPLIANCE.md`](docs/RP3_COMPLIANCE.md)
+- Rings boundary: [`docs/RINGS_INTEGRATION.md`](docs/RINGS_INTEGRATION.md)
+- Hindi review list: [`REVIEW_NEEDED.md`](REVIEW_NEEDED.md)

@@ -36,6 +36,7 @@ htmlcov/
 *.sqlite
 *.sqlite3
 .worklet_data/
+demo_v2/
 quarantine/
 backups/
 packages_out/
