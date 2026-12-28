@@ -1,0 +1,33 @@
+{
+  "input_schema": {
+    "supported_extensions": [
+      ".py",
+      ".ts",
+      ".tsx",
+      ".js",
+      ".jsx",
+      ".json",
+      ".toml",
+      ".md",
+      ".txt",
+      ".yaml",
+      ".yml",
+      ".html",
+      ".css",
+      ".sql"
+    ],
+    "max_file_size_mb": 10,
+    "max_files": 500,
+    "recursive": true
+  },
+  "validation_rules": {
+    "require_user_approval": true,
+    "prevent_overwrite": true,
+    "allow_delete": false,
+    "restrict_to_workspace": true,
+    "max_category_depth": 2
+  },
+  "categories": [
+    "Documentation"
+  ]
+}

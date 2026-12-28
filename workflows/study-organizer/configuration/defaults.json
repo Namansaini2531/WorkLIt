@@ -1,0 +1,34 @@
+{
+  "input_schema": {
+    "supported_extensions": [
+      ".pdf",
+      ".docx",
+      ".txt",
+      ".md",
+      ".png",
+      ".jpg",
+      ".jpeg",
+      ".webp"
+    ],
+    "max_file_size_mb": 25,
+    "max_files": 500,
+    "recursive": false
+  },
+  "validation_rules": {
+    "require_user_approval": true,
+    "prevent_overwrite": true,
+    "allow_delete": false,
+    "restrict_to_workspace": true,
+    "max_category_depth": 2
+  },
+  "categories": [
+    "Database",
+    "Computer Networks",
+    "Operating Systems",
+    "Machine Learning",
+    "Algorithms & Data Structures",
+    "Software Engineering",
+    "Mathematics",
+    "Images & Diagrams"
+  ]
+}

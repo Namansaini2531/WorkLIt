@@ -1,0 +1,1 @@
+Classify each academic or study file into a concise subject folder such as Database, Computer Networks, Operating Systems, Machine Learning, Algorithms & Data Structures, Software Engineering, Mathematics, or Images & Diagrams.

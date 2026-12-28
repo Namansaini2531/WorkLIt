@@ -1,0 +1,107 @@
+{
+  "schema_version": "1.0",
+  "id": "project-analyzer",
+  "name": "Developer Project Analyzer",
+  "version": "1.0.0",
+  "description": "Safely inspects a local software repository without executing scripts or installing packages, identifies languages and components, generates a project summary and suggested README, and writes documentation only after explicit preview approval.",
+  "author": "Worklet Core Team",
+  "category": "Developer Tools",
+  "template_type": "project_analyzer",
+  "required_worklet_version": ">=0.1.0",
+  "permissions": [
+    "read_files",
+    "write_files"
+  ],
+  "supported_step_types": [
+    "scan_directory",
+    "extract_documents",
+    "analyze_project",
+    "generate_plan",
+    "validate_plan",
+    "await_approval",
+    "execute_operations",
+    "record_undo_journal",
+    "generate_report"
+  ],
+  "steps": [
+    {
+      "step_type": "scan_directory",
+      "name": "Scan Project Tree",
+      "description": "Recursively inspect project files while ignoring .git, node_modules, and .venv.",
+      "config": {}
+    },
+    {
+      "step_type": "analyze_project",
+      "name": "Analyze Structure & Languages",
+      "description": "Summarize architecture, languages, and generate README draft without executing code.",
+      "config": {}
+    },
+    {
+      "step_type": "validate_plan",
+      "name": "Validate Write Targets",
+      "description": "Verify destination README path is inside workspace and prevents silent overwrites.",
+      "config": {}
+    },
+    {
+      "step_type": "await_approval",
+      "name": "Preview Suggested README",
+      "description": "Display generated README content for explicit approval prior to writing.",
+      "config": {}
+    },
+    {
+      "step_type": "execute_operations",
+      "name": "Write & Journal README",
+      "description": "Write approved documentation file and record rollback metadata.",
+      "config": {}
+    }
+  ],
+  "input_schema": {
+    "supported_extensions": [
+      ".py",
+      ".ts",
+      ".tsx",
+      ".js",
+      ".jsx",
+      ".json",
+      ".toml",
+      ".md",
+      ".txt",
+      ".yaml",
+      ".yml",
+      ".html",
+      ".css",
+      ".sql"
+    ],
+    "max_file_size_mb": 10,
+    "max_files": 500,
+    "recursive": true
+  },
+  "model_requirements": {
+    "preferred_provider": "ollama",
+    "recommended_model": "llama3.2:3b",
+    "requires_structured_json": true,
+    "supports_deterministic_fallback": true
+  },
+  "validation_rules": {
+    "require_user_approval": true,
+    "prevent_overwrite": true,
+    "allow_delete": false,
+    "restrict_to_workspace": true,
+    "max_category_depth": 2
+  },
+  "prompt_template": "Inspect the project directory structure and key source files, then produce a clear technical summary and a clean Markdown README.md draft.",
+  "categories": [
+    "Documentation"
+  ],
+  "test_definitions": [
+    "path_traversal_test",
+    "unauthorized_directory_access_test",
+    "malicious_manifest_test",
+    "suspicious_document_instruction_test",
+    "invalid_ai_json_test",
+    "unexpected_operation_test",
+    "duplicate_filename_test",
+    "permission_escalation_test",
+    "undo_verification_test"
+  ]
+}

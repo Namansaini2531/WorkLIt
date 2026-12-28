@@ -1,0 +1,1 @@
+Inspect the project directory structure and key source files, then produce a clear technical summary and a clean Markdown README.md draft.

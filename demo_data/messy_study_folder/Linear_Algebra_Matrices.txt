@@ -1,0 +1,2 @@
+Mathematics Revision Sheet:
+Matrix multiplication, determinants, eigenvalues, eigenvectors, and probability theorem.

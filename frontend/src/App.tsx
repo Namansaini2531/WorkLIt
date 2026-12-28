@@ -1,0 +1,277 @@
+import { useCallback, useEffect, useState } from "react";
+import {
+  Bell,
+  Boxes,
+  Cpu,
+  History,
+  LayoutDashboard,
+  Menu,
+  Moon,
+  Play,
+  Settings,
+  ShieldCheck,
+  Sun,
+  Wrench,
+  X,
+} from "lucide-react";
+import { Badge, Button } from "@/components/ui";
+import { api } from "@/lib/api";
+import { cn } from "@/lib/utils";
+import { BuilderPage } from "@/pages/BuilderPage";
+import { HistoryPage } from "@/pages/HistoryPage";
+import { OverviewPage } from "@/pages/OverviewPage";
+import { RunWorkflowPage } from "@/pages/RunWorkflowPage";
+import { SettingsPage } from "@/pages/SettingsPage";
+import { TrustCenterPage } from "@/pages/TrustCenterPage";
+import { WorkflowsPage } from "@/pages/WorkflowsPage";
+import type {
+  ExecutionRun,
+  ModelStatus,
+  OverviewData,
+  Workflow,
+  Workspace,
+} from "@/types/worklet";
+
+const NAV_ITEMS = [
+  { id: "overview", label: "Overview", icon: LayoutDashboard },
+  { id: "workflows", label: "My Workflows", icon: Boxes },
+  { id: "builder", label: "Workflow Builder", icon: Wrench },
+  { id: "run", label: "Run Workflow", icon: Play },
+  { id: "history", label: "History", icon: History },
+  { id: "trust", label: "Trust Center", icon: ShieldCheck },
+  { id: "settings", label: "Settings", icon: Settings },
+];
+
+export default function App() {
+  const [page, setPage] = useState<string>("overview");
+  const [selectedWorkflowId, setSelectedWorkflowId] = useState<string | null>(null);
+  const [theme, setTheme] = useState<"dark" | "light">("dark");
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
+  const [overview, setOverview] = useState<OverviewData | null>(null);
+  const [workflows, setWorkflows] = useState<Workflow[]>([]);
+  const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
+  const [runs, setRuns] = useState<ExecutionRun[]>([]);
+  const [modelStatus, setModelStatus] = useState<ModelStatus | null>(null);
+  const [apiError, setApiError] = useState<string | null>(null);
+
+  const refreshAll = useCallback(async () => {
+    try {
+      const [ov, wfs, wss, rns, ms] = await Promise.all([
+        api.getOverview(),
+        api.listWorkflows(),
+        api.listWorkspaces(),
+        api.listRuns(),
+        api.getModelStatus(),
+      ]);
+      setOverview(ov);
+      setWorkflows(wfs);
+      setWorkspaces(wss);
+      setRuns(rns);
+      setModelStatus(ms);
+      setApiError(null);
+    } catch (err: unknown) {
+      setApiError((err as Error).message);
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshAll();
+    api
+      .getSystemConfig()
+      .then((cfg) => setTheme(cfg.theme || "dark"))
+      .catch(() => {});
+  }, [refreshAll]);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (theme === "dark") {
+      root.classList.add("dark");
+    } else {
+      root.classList.remove("dark");
+    }
+  }, [theme]);
+
+  const handleToggleTheme = (next: "dark" | "light") => {
+    setTheme(next);
+    api.updateSystemConfig({ theme: next }).catch(() => {});
+  };
+
+  const navigate = (nextPage: string, workflowId?: string) => {
+    setPage(nextPage);
+    if (workflowId !== undefined) {
+      setSelectedWorkflowId(workflowId);
+    } else if (nextPage === "workflows") {
+      setSelectedWorkflowId(null);
+    }
+    setMobileNavOpen(false);
+  };
+
+  const activeNav = NAV_ITEMS.find((n) => n.id === page) || NAV_ITEMS[0];
+  const pendingApprovals = runs.filter((r) => r.status === "preview_ready").length;
+
+  return (
+    <div className="flex min-h-screen bg-[var(--bg)] text-[var(--text)]">
+      {/* Sidebar */}
+      <aside
+        className={cn(
+          "fixed inset-y-0 left-0 z-30 flex w-60 flex-col border-r border-[var(--border)] bg-[var(--surface)] transition-transform lg:static lg:translate-x-0",
+          mobileNavOpen ? "translate-x-0" : "-translate-x-full"
+        )}
+      >
+        <div className="flex h-14 items-center justify-between border-b border-[var(--border)] px-4">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-7 w-7 items-center justify-center rounded-md bg-[var(--accent)] text-xs font-bold text-[var(--accent-foreground)]">
+              W
+            </div>
+            <div>
+              <div className="text-sm font-semibold leading-none">Worklet</div>
+              <div className="mt-0.5 text-[11px] text-[var(--text-muted)]">Portable Workflows</div>
+            </div>
+          </div>
+          <button
+            className="lg:hidden cursor-pointer"
+            onClick={() => setMobileNavOpen(false)}
+            aria-label="Close navigation"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <nav className="flex-1 space-y-1 p-3">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const active = page === item.id;
+            return (
+              <button
+                key={item.id}
+                onClick={() => navigate(item.id)}
+                className={cn(
+                  "flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium transition-colors cursor-pointer",
+                  active
+                    ? "bg-[var(--surface-muted)] text-[var(--text)]"
+                    : "text-[var(--text-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
+                )}
+              >
+                <Icon className="h-4 w-4" />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="border-t border-[var(--border)] p-3 text-xs text-[var(--text-muted)]">
+          <div className="font-medium text-[var(--text)]">The model suggests.</div>
+          <div>The code decides.</div>
+        </div>
+      </aside>
+
+      {/* Main Content */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Top Bar */}
+        <header className="flex h-14 items-center justify-between gap-4 border-b border-[var(--border)] bg-[var(--surface)] px-5">
+          <div className="flex items-center gap-3">
+            <button
+              className="lg:hidden cursor-pointer"
+              onClick={() => setMobileNavOpen(true)}
+              aria-label="Open navigation"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+            <span className="text-sm font-semibold">{activeNav.label}</span>
+          </div>
+
+          <div className="flex items-center gap-3">
+            {/* Model Connection Status */}
+            <button
+              onClick={() => navigate("settings")}
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1 text-xs cursor-pointer hover:bg-[var(--surface-muted)]"
+            >
+              <Cpu className="h-3.5 w-3.5" />
+              <span className="font-mono">
+                {modelStatus ? `${modelStatus.provider}:${modelStatus.model_name}` : "..."}
+              </span>
+              <Badge variant={modelStatus?.available ? "success" : "warning"}>
+                {modelStatus?.available ? "Online" : "Fallback"}
+              </Badge>
+            </button>
+
+            {/* Pending Approvals Indicator */}
+            <button
+              onClick={() => navigate("history")}
+              className="relative inline-flex h-8 w-8 items-center justify-center rounded-md border border-[var(--border)] bg-[var(--bg)] hover:bg-[var(--surface-muted)] cursor-pointer"
+              title="Execution notifications"
+            >
+              <Bell className="h-4 w-4" />
+              {pendingApprovals > 0 && (
+                <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-[var(--accent)] text-[10px] font-bold text-[var(--accent-foreground)]">
+                  {pendingApprovals}
+                </span>
+              )}
+            </button>
+
+            {/* Theme Toggle */}
+            <Button
+              size="icon"
+              variant="outline"
+              onClick={() => handleToggleTheme(theme === "dark" ? "light" : "dark")}
+              title="Toggle light/dark theme"
+            >
+              {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </Button>
+          </div>
+        </header>
+
+        <main className="mx-auto w-full max-w-6xl flex-1 p-6">
+          {apiError && (
+            <div className="mb-4 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-400">
+              Backend connection error: {apiError}. Ensure FastAPI is running on port 8000.
+            </div>
+          )}
+
+          {page === "overview" && (
+            <OverviewPage overview={overview} workflows={workflows} onNavigate={navigate} />
+          )}
+          {page === "workflows" && (
+            <WorkflowsPage
+              workflows={workflows}
+              selectedWorkflowId={selectedWorkflowId}
+              onSelectWorkflow={setSelectedWorkflowId}
+              onRefresh={refreshAll}
+              onNavigate={navigate}
+            />
+          )}
+          {page === "builder" && <BuilderPage onCreated={refreshAll} onNavigate={navigate} />}
+          {page === "run" && (
+            <RunWorkflowPage
+              workflows={workflows}
+              workspaces={workspaces}
+              initialWorkflowId={selectedWorkflowId}
+              onRefreshAll={refreshAll}
+            />
+          )}
+          {page === "history" && (
+            <HistoryPage
+              runs={runs}
+              workflows={workflows}
+              workspaces={workspaces}
+              onRefresh={refreshAll}
+            />
+          )}
+          {page === "trust" && (
+            <TrustCenterPage workflows={workflows} initialWorkflowId={selectedWorkflowId} />
+          )}
+          {page === "settings" && (
+            <SettingsPage
+              modelStatus={modelStatus}
+              workspaces={workspaces}
+              theme={theme}
+              onToggleTheme={handleToggleTheme}
+              onRefreshAll={refreshAll}
+            />
+          )}
+        </main>
+      </div>
+    </div>
+  );
+}
