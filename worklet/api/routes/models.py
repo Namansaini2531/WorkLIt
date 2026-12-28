@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from worklet.config import clear_provider_api_key, get_settings, set_provider_api_key
 from worklet.database import get_db
-from worklet.engine.ai_adapter import ModelAdapter
+from worklet.engine.ai_adapter import ModelAdapter, invalidate_provider_status_cache
 from worklet.models.db_models import ModelConfiguration
 from worklet.models.schemas import ApiKeysUpdate, ModelConfigUpdate
 
@@ -141,6 +141,7 @@ def update_model_config(payload: ModelConfigUpdate, db: Session = Depends(get_db
     cfg.allow_fallback = payload.allow_fallback
     db.commit()
     db.refresh(cfg)
+    invalidate_provider_status_cache()
     return get_model_status(db)
 
 
@@ -154,6 +155,7 @@ def update_api_keys(payload: ApiKeysUpdate, db: Session = Depends(get_db)):
             set_provider_api_key("groq", payload.groq_api_key)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
+    invalidate_provider_status_cache()
     return get_model_status(db)
 
 
@@ -161,6 +163,7 @@ def update_api_keys(payload: ApiKeysUpdate, db: Session = Depends(get_db)):
 def delete_api_key(provider: Literal["gemini", "groq"], db: Session = Depends(get_db)):
     """Clear a stored provider API key from local .env and process environment."""
     clear_provider_api_key(provider)
+    invalidate_provider_status_cache()
     return get_model_status(db)
 
 

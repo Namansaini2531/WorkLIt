@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import re
+import threading
+import time
 from dataclasses import dataclass
 from typing import Any
 
@@ -312,6 +314,17 @@ class SimulatedAttackerModel:
         return AICandidateRankingResponse(candidates=matches)
 
 
+_STATUS_CACHE_TTL_SECONDS = 30.0
+_status_cache_lock = threading.Lock()
+_ollama_status_cache: dict[tuple[str, str], tuple[float, ProviderStatus]] = {}
+
+
+def invalidate_provider_status_cache() -> None:
+    """Clear cached Ollama reachability checks (call after config changes or explicit test runs)."""
+    with _status_cache_lock:
+        _ollama_status_cache.clear()
+
+
 class ModelAdapter:
     """Provider-independent AI adapter supporting Ollama, Gemini, OpenAI-compatible (Groq/OpenRouter/LM Studio), simulated attacker, and fallback."""
 
@@ -359,8 +372,8 @@ class ModelAdapter:
         self.groq_api_key = settings.get_groq_key()
         self.openai_compat_api_key = settings.get_env_secret(self.openai_compat_api_key_env)
 
-    def check_status(self) -> ProviderStatus:
-        """Check live connectivity/readiness of the configured provider."""
+    def check_status(self, *, use_cache: bool = True) -> ProviderStatus:
+        """Check live connectivity/readiness of the configured provider (TTL-cached for Ollama)."""
         if self.provider == "simulated_attacker":
             return ProviderStatus(
                 provider="simulated_attacker",
@@ -396,8 +409,23 @@ class ModelAdapter:
             )
 
         if self.provider == "ollama":
+            cache_key = (self.ollama_base_url, self.model_name)
+            now = time.monotonic()
+            if use_cache:
+                with _status_cache_lock:
+                    cached = _ollama_status_cache.get(cache_key)
+                    if cached and (now - cached[0]) < _STATUS_CACHE_TTL_SECONDS:
+                        return cached[1]
+
+            result: ProviderStatus
             try:
-                with httpx.Client(timeout=min(self.timeout, 4.0)) as client:
+                is_local = "127.0.0.1" in self.ollama_base_url or "localhost" in self.ollama_base_url
+                probe_timeout = (
+                    httpx.Timeout(connect=0.5, read=1.5, write=1.0, pool=1.0)
+                    if is_local
+                    else httpx.Timeout(min(self.timeout, 4.0))
+                )
+                with httpx.Client(timeout=probe_timeout) as client:
                     resp = client.get(f"{self.ollama_base_url}/api/tags")
                     if resp.status_code == 200:
                         data = resp.json()
@@ -407,34 +435,40 @@ class ModelAdapter:
                             for m in models
                         )
                         if has_model:
-                            return ProviderStatus(
+                            result = ProviderStatus(
                                 provider="ollama",
                                 model_name=self.model_name,
                                 available=True,
                                 message=f"Ollama running at {self.ollama_base_url} with model '{self.model_name}'.",
                             )
-                        return ProviderStatus(
+                        else:
+                            result = ProviderStatus(
+                                provider="ollama",
+                                model_name=self.model_name,
+                                available=False,
+                                message=(
+                                    f"Ollama reachable, but model '{self.model_name}' not pulled. "
+                                    f"Available: {models or 'none'}"
+                                ),
+                            )
+                    else:
+                        result = ProviderStatus(
                             provider="ollama",
                             model_name=self.model_name,
                             available=False,
-                            message=(
-                                f"Ollama reachable, but model '{self.model_name}' not pulled. "
-                                f"Available: {models or 'none'}"
-                            ),
+                            message=f"Ollama returned HTTP {resp.status_code}",
                         )
-                    return ProviderStatus(
-                        provider="ollama",
-                        model_name=self.model_name,
-                        available=False,
-                        message=f"Ollama returned HTTP {resp.status_code}",
-                    )
             except Exception as exc:
-                return ProviderStatus(
+                result = ProviderStatus(
                     provider="ollama",
                     model_name=self.model_name,
                     available=False,
                     message=f"Ollama unreachable at {self.ollama_base_url}: {exc}",
                 )
+
+            with _status_cache_lock:
+                _ollama_status_cache[cache_key] = (now, result)
+            return result
 
         if self.provider == "gemini":
             if not self.gemini_api_key:

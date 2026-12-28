@@ -32,6 +32,7 @@ interface Props {
 export function TrustCenterPage({ workflows, initialWorkflowId }: Props) {
   const [workflowId, setWorkflowId] = useState<string>("");
   const [card, setCard] = useState<TrustCard | null>(null);
+  const [loading, setLoading] = useState(false);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -46,11 +47,23 @@ export function TrustCenterPage({ workflows, initialWorkflowId }: Props) {
 
   useEffect(() => {
     if (!workflowId) return;
+    let active = true;
+    setLoading(true);
     setError(null);
     api
       .getTrustCard(workflowId)
-      .then(setCard)
-      .catch((err) => setError(err.message));
+      .then((res) => {
+        if (active) setCard(res);
+      })
+      .catch((err) => {
+        if (active) setError(err.message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [workflowId]);
 
   const handleRunSuite = async () => {
@@ -89,6 +102,17 @@ export function TrustCenterPage({ workflows, initialWorkflowId }: Props) {
       </div>
 
       {error && <Alert variant="danger">{error}</Alert>}
+
+      {loading && !card && (
+        <div className="space-y-4" aria-busy="true" aria-label="Loading trust card">
+          <div className="h-24 animate-pulse rounded-lg border border-[var(--border)] bg-[var(--surface-muted)]" />
+          <div className="h-56 animate-pulse rounded-lg border border-[var(--border)] bg-[var(--surface-muted)]" />
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <div className="h-40 animate-pulse rounded-lg border border-[var(--border)] bg-[var(--surface-muted)]" />
+            <div className="h-40 animate-pulse rounded-lg border border-[var(--border)] bg-[var(--surface-muted)]" />
+          </div>
+        </div>
+      )}
 
       {card && (
         <>

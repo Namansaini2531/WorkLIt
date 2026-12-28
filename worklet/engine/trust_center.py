@@ -11,7 +11,7 @@ from pathlib import Path
 
 from sqlalchemy.orm import Session
 
-from worklet.engine.ai_adapter import ModelAdapter
+from worklet.engine.ai_adapter import ModelAdapter, invalidate_provider_status_cache
 from worklet.engine.guard import SecurityGuard
 from worklet.engine.loader import WorkflowLoader
 from worklet.engine.packager import WorkflowPackager
@@ -52,6 +52,7 @@ class TrustCenterService:
 
     @staticmethod
     def run_trust_suite(db: Session, workflow: Workflow) -> TrustCardResponse:
+        invalidate_provider_status_cache()
         suite_run_id = uuid.uuid4().hex[:10]
         manifest_json = workflow.manifest_json or {}
         declared_perms = manifest_json.get("permissions", [])
