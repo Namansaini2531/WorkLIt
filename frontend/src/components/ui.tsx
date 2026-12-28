@@ -14,7 +14,7 @@ const buttonVariants = cva(
         secondary:
           "bg-[var(--surface-muted)] text-[var(--text)] hover:opacity-90",
         destructive:
-          "bg-[var(--danger)] text-white hover:opacity-90",
+          "border border-red-600/40 bg-transparent text-red-700 hover:bg-red-600 hover:text-white dark:border-red-400/40 dark:text-red-400 dark:hover:bg-red-500 dark:hover:text-black",
         ghost:
           "text-[var(--text-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--text)]",
       },
@@ -51,10 +51,14 @@ const badgeVariants = cva(
     variants: {
       variant: {
         default: "border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text)]",
-        success: "border-emerald-500/30 bg-emerald-500/10 text-emerald-500",
-        warning: "border-amber-500/30 bg-amber-500/10 text-amber-500",
-        danger: "border-red-500/30 bg-red-500/10 text-red-500",
-        info: "border-sky-500/30 bg-sky-500/10 text-sky-500",
+        success:
+          "border-emerald-600/30 bg-emerald-500/10 text-emerald-700 dark:border-emerald-400/30 dark:text-emerald-400",
+        warning:
+          "border-amber-600/30 bg-amber-500/10 text-amber-700 dark:border-amber-400/30 dark:text-amber-400",
+        danger:
+          "border-red-600/30 bg-red-500/10 text-red-700 dark:border-red-400/30 dark:text-red-400",
+        info:
+          "border-sky-600/30 bg-sky-500/10 text-sky-700 dark:border-sky-400/30 dark:text-sky-400",
       },
     },
     defaultVariants: {
@@ -177,10 +181,10 @@ export function Alert({
   className?: string;
 }) {
   const styles = {
-    info: "border-sky-500/30 bg-sky-500/10 text-[var(--text)]",
-    warning: "border-amber-500/30 bg-amber-500/10 text-[var(--text)]",
-    danger: "border-red-500/30 bg-red-500/10 text-[var(--text)]",
-    success: "border-emerald-500/30 bg-emerald-500/10 text-[var(--text)]",
+    info: "border-sky-600/30 bg-sky-500/10 text-[var(--text)] dark:border-sky-400/30",
+    warning: "border-amber-600/30 bg-amber-500/10 text-[var(--text)] dark:border-amber-400/30",
+    danger: "border-red-600/30 bg-red-500/10 text-[var(--text)] dark:border-red-400/30",
+    success: "border-emerald-600/30 bg-emerald-500/10 text-[var(--text)] dark:border-emerald-400/30",
   }[variant];
 
   return (

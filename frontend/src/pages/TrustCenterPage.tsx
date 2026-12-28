@@ -109,9 +109,9 @@ export function TrustCenterPage({ workflows, initialWorkflowId }: Props) {
               <div className="space-y-1 max-w-2xl">
                 <div className="flex items-center gap-2.5">
                   {card.is_quarantined ? (
-                    <ShieldAlert className="h-5 w-5 text-red-500" />
+                    <ShieldAlert className="h-5 w-5 text-red-600 dark:text-red-400" />
                   ) : (
-                    <ShieldCheck className="h-5 w-5 text-emerald-500" />
+                    <ShieldCheck className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
                   )}
                   <h2 className="text-base font-semibold">
                     Trust Card: {card.workflow_name} (v{card.workflow_version})
@@ -167,9 +167,9 @@ export function TrustCenterPage({ workflows, initialWorkflowId }: Props) {
                           <td className="px-4 py-2.5">
                             <span className="inline-flex items-center gap-1.5">
                               {t.status === "passed" ? (
-                                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+                                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                               ) : (
-                                <XCircle className="h-3.5 w-3.5 text-red-500" />
+                                <XCircle className="h-3.5 w-3.5 text-red-600 dark:text-red-400" />
                               )}
                               <Badge variant={t.status === "passed" ? "success" : "danger"}>
                                 {t.status}
@@ -298,7 +298,7 @@ export function TrustCenterPage({ workflows, initialWorkflowId }: Props) {
                 </div>
                 <div className="flex justify-between">
                   <span className="text-[var(--text-muted)]">Deterministic Fallback</span>
-                  <span className="text-emerald-500">{card.model_check.fallback_status}</span>
+                  <span className="font-medium text-emerald-700 dark:text-emerald-400">{card.model_check.fallback_status}</span>
                 </div>
                 <p className="border-t border-[var(--border)] pt-2 text-[var(--text-muted)]">
                   {card.model_check.message}

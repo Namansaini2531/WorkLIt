@@ -495,9 +495,9 @@ export function RunWorkflowPage({
                 <>
                   <div className="flex items-center gap-2 text-sm">
                     {run.status === "completed" ? (
-                      <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+                      <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                     ) : (
-                      <AlertTriangle className="h-4 w-4 text-red-500" />
+                      <AlertTriangle className="h-4 w-4 text-red-600 dark:text-red-400" />
                     )}
                     <span>
                       Completed: <strong>{run.execution_report.completed ?? 0}</strong> · Backups:{" "}

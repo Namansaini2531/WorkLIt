@@ -362,9 +362,9 @@ export function WorkflowsPage({
                   </p>
                 </div>
                 {wf.is_quarantined ? (
-                  <ShieldAlert className="h-5 w-5 text-red-500" />
+                  <ShieldAlert className="h-5 w-5 text-red-600 dark:text-red-400" />
                 ) : (
-                  <CheckCircle2 className="h-5 w-5 text-emerald-500" />
+                  <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
                 )}
               </div>
 

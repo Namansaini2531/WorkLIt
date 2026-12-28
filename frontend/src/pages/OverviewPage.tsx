@@ -81,9 +81,9 @@ export function OverviewPage({ overview, workflows, onNavigate }: Props) {
             <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
               <span>Model Provider</span>
               {model?.available ? (
-                <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+                <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
               ) : (
-                <AlertTriangle className="h-4 w-4 text-amber-500" />
+                <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400" />
               )}
             </div>
             <div className="mt-2 truncate text-base font-semibold">
@@ -218,9 +218,9 @@ export function OverviewPage({ overview, workflows, onNavigate }: Props) {
                 <div key={t.id} className="flex items-center justify-between gap-4 px-5 py-2.5 text-sm">
                   <div className="flex items-center gap-2.5 min-w-0">
                     {t.status === "passed" ? (
-                      <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" />
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
                     ) : (
-                      <XCircle className="h-4 w-4 shrink-0 text-red-500" />
+                      <XCircle className="h-4 w-4 shrink-0 text-red-600 dark:text-red-400" />
                     )}
                     <span className="font-mono text-xs">{t.test_name}</span>
                     <span className="truncate text-xs text-[var(--text-muted)]">{t.details}</span>

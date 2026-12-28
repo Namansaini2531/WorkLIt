@@ -288,7 +288,7 @@ export function SettingsPage({
                         onClick={() => handleRemoveWorkspace(ws.id)}
                         disabled={busy}
                       >
-                        <Trash2 className="h-3.5 w-3.5 text-red-500" />
+                        <Trash2 className="h-3.5 w-3.5 text-red-600 dark:text-red-400" />
                       </Button>
                     )}
                   </div>
@@ -319,7 +319,7 @@ export function SettingsPage({
                 <span className="font-mono">{sysConfig?.max_extract_chars ?? 6000} chars</span>
               </div>
               <div className="flex items-center gap-1.5 border-t border-[var(--border)] pt-2 text-[var(--text-muted)]">
-                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                 Arbitrary code execution from imported packages is permanently disabled.
               </div>
             </CardContent>

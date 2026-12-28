@@ -224,7 +224,7 @@ export default function App() {
 
         <main className="mx-auto w-full max-w-6xl flex-1 p-6">
           {apiError && (
-            <div className="mb-4 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-400">
+            <div className="mb-4 rounded-lg border border-red-600/30 bg-red-500/10 px-4 py-3 text-sm text-red-700 dark:border-red-400/30 dark:text-red-400">
               Backend connection error: {apiError}. Ensure FastAPI is running on port 8000.
             </div>
           )}
