@@ -7,6 +7,8 @@ import {
   LayoutDashboard,
   Menu,
   Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
   Play,
   Settings,
   ShieldCheck,
@@ -47,6 +49,7 @@ export default function App() {
   const [selectedWorkflowId, setSelectedWorkflowId] = useState<string | null>(null);
   const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   const [overview, setOverview] = useState<OverviewData | null>(null);
   const [workflows, setWorkflows] = useState<Workflow[]>([]);
@@ -112,25 +115,39 @@ export default function App() {
 
   return (
     <div className="flex min-h-screen bg-[var(--bg)] text-[var(--text)]">
+      {/* Mobile Backdrop */}
+      {mobileNavOpen && (
+        <div
+          className="fixed inset-0 z-20 bg-black/50 lg:hidden"
+          onClick={() => setMobileNavOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
       {/* Sidebar */}
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-30 flex w-60 flex-col border-r border-[var(--border)] bg-[var(--surface)] transition-transform lg:static lg:translate-x-0",
+          "fixed inset-y-0 left-0 z-30 flex flex-col overflow-hidden border-r border-[var(--border)] bg-[var(--surface)] transition-[width,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none lg:static lg:translate-x-0",
+          sidebarCollapsed ? "w-60 lg:w-16" : "w-60",
           mobileNavOpen ? "translate-x-0" : "-translate-x-full"
         )}
       >
-        <div className="flex h-14 items-center justify-between border-b border-[var(--border)] px-4">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-7 w-7 items-center justify-center rounded-md bg-[var(--accent)] text-xs font-bold text-[var(--accent-foreground)]">
+        <div className="flex h-14 shrink-0 items-center justify-between border-b border-[var(--border)] px-[18px]">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[var(--accent)] text-xs font-bold text-[var(--accent-foreground)]">
               W
             </div>
-            <div>
-              <div className="text-sm font-semibold leading-none">Worklet</div>
-              <div className="mt-0.5 text-[11px] text-[var(--text-muted)]">Portable Workflows</div>
-            </div>
+            <span
+              className={cn(
+                "overflow-hidden whitespace-nowrap text-sm font-semibold leading-none transition-[opacity,max-width] duration-200 ease-out motion-reduce:transition-none",
+                sidebarCollapsed ? "lg:max-w-0 lg:opacity-0" : "max-w-[140px] opacity-100"
+              )}
+            >
+              Worklet
+            </span>
           </div>
           <button
-            className="lg:hidden cursor-pointer"
+            className="shrink-0 cursor-pointer lg:hidden"
             onClick={() => setMobileNavOpen(false)}
             aria-label="Close navigation"
           >
@@ -138,7 +155,7 @@ export default function App() {
           </button>
         </div>
 
-        <nav className="flex-1 space-y-1 p-3">
+        <nav className="flex-1 space-y-1 overflow-y-auto overflow-x-hidden p-3">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = page === item.id;
@@ -146,24 +163,30 @@ export default function App() {
               <button
                 key={item.id}
                 onClick={() => navigate(item.id)}
+                title={sidebarCollapsed ? item.label : undefined}
+                aria-label={item.label}
                 className={cn(
-                  "flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium transition-colors cursor-pointer",
+                  "flex w-full items-center rounded-md px-3 py-2 text-sm font-medium transition-colors cursor-pointer",
                   active
                     ? "bg-[var(--surface-muted)] text-[var(--text)]"
                     : "text-[var(--text-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
                 )}
               >
-                <Icon className="h-4 w-4" />
-                <span>{item.label}</span>
+                <Icon className="h-4 w-4 shrink-0" />
+                <span
+                  className={cn(
+                    "overflow-hidden whitespace-nowrap transition-[opacity,max-width,margin] duration-200 ease-out motion-reduce:transition-none",
+                    sidebarCollapsed
+                      ? "ml-2.5 lg:ml-0 lg:max-w-0 lg:opacity-0"
+                      : "ml-2.5 max-w-[160px] opacity-100"
+                  )}
+                >
+                  {item.label}
+                </span>
               </button>
             );
           })}
         </nav>
-
-        <div className="border-t border-[var(--border)] p-3 text-xs text-[var(--text-muted)]">
-          <div className="font-medium text-[var(--text)]">The model suggests.</div>
-          <div>The code decides.</div>
-        </div>
       </aside>
 
       {/* Main Content */}
@@ -178,6 +201,20 @@ export default function App() {
             >
               <Menu className="h-5 w-5" />
             </button>
+            <Button
+              size="icon"
+              variant="ghost"
+              className="hidden lg:inline-flex"
+              onClick={() => setSidebarCollapsed((c) => !c)}
+              aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+              title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            >
+              {sidebarCollapsed ? (
+                <PanelLeftOpen className="h-4 w-4" />
+              ) : (
+                <PanelLeftClose className="h-4 w-4" />
+              )}
+            </Button>
             <span className="text-sm font-semibold">{activeNav.label}</span>
           </div>
 
