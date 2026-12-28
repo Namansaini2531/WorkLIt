@@ -249,13 +249,17 @@ export interface TrustCard {
 }
 
 export interface ModelStatus {
-  provider: "ollama" | "gemini" | "fallback";
+  provider: "ollama" | "gemini" | "groq" | "fallback";
   model_name: string;
   available: boolean;
   message: string;
   ollama_base_url: string;
   gemini_model: string;
   gemini_key_configured: boolean;
+  gemini_key_masked: string | null;
+  groq_model: string;
+  groq_key_configured: boolean;
+  groq_key_masked: string | null;
   timeout_seconds: number;
   allow_fallback: boolean;
   fallback_ready: boolean;
@@ -312,4 +316,5 @@ export interface SystemConfig {
   max_files_per_scan: number;
   theme: "dark" | "light";
   gemini_key_configured: boolean;
+  groq_key_configured: boolean;
 }

@@ -177,7 +177,7 @@ class DeterministicFallbackClassifier:
 
 
 class ModelAdapter:
-    """Provider-independent AI adapter supporting Ollama, Gemini, and deterministic fallback."""
+    """Provider-independent AI adapter supporting Ollama, Gemini, Groq, and deterministic fallback."""
 
     def __init__(
         self,
@@ -186,22 +186,27 @@ class ModelAdapter:
         model_name: str | None = None,
         ollama_base_url: str | None = None,
         gemini_model: str | None = None,
+        groq_model: str | None = None,
         timeout_seconds: float | None = None,
     ) -> None:
         settings = get_settings()
         self.provider = (provider or settings.worklet_ai_provider).lower()
         self.ollama_base_url = (ollama_base_url or settings.worklet_ollama_base_url).rstrip("/")
         self.gemini_model = gemini_model or settings.worklet_gemini_model
+        self.groq_model = groq_model or settings.worklet_groq_model
         if model_name:
             self.model_name = model_name
         elif self.provider == "gemini":
             self.model_name = self.gemini_model
+        elif self.provider == "groq":
+            self.model_name = self.groq_model
         elif self.provider == "fallback":
             self.model_name = "deterministic-rules"
         else:
             self.model_name = settings.worklet_ollama_model
         self.timeout = timeout_seconds or settings.worklet_ai_timeout_seconds
         self.gemini_api_key = settings.get_gemini_key()
+        self.groq_api_key = settings.get_groq_key()
 
     def check_status(self) -> ProviderStatus:
         """Check live connectivity/readiness of the configured provider."""
@@ -270,6 +275,21 @@ class ModelAdapter:
                 message=f"Gemini API key configured for '{self.gemini_model}'.",
             )
 
+        if self.provider == "groq":
+            if not self.groq_api_key:
+                return ProviderStatus(
+                    provider="groq",
+                    model_name=self.groq_model,
+                    available=False,
+                    message="GROQ_API_KEY is not configured in environment.",
+                )
+            return ProviderStatus(
+                provider="groq",
+                model_name=self.groq_model,
+                available=True,
+                message=f"Groq API key configured for '{self.groq_model}'.",
+            )
+
         return ProviderStatus(
             provider=self.provider,
             model_name=self.model_name,
@@ -327,6 +347,35 @@ class ModelAdapter:
                     raise ValueError("Gemini returned no candidates.")
                 parts = candidates[0].get("content", {}).get("parts", [])
                 text = "".join(p.get("text", "") for p in parts)
+                return _extract_json_object(text)
+
+        if self.provider == "groq":
+            if not self.groq_api_key:
+                raise RuntimeError("GROQ_API_KEY is not configured.")
+            url = "https://api.groq.com/openai/v1/chat/completions"
+            payload = {
+                "model": self.groq_model,
+                "messages": [
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_prompt},
+                ],
+                "temperature": 0.1,
+                "response_format": {"type": "json_object"},
+            }
+            with httpx.Client(timeout=self.timeout) as client:
+                resp = client.post(
+                    url,
+                    headers={"Authorization": f"Bearer {self.groq_api_key}"},
+                    json=payload,
+                )
+                resp.raise_for_status()
+                body = resp.json()
+                choices = body.get("choices") or []
+                if not choices:
+                    raise ValueError("Groq returned no completion choices.")
+                text = choices[0].get("message", {}).get("content", "")
+                if not text:
+                    raise ValueError("Groq returned empty response content.")
                 return _extract_json_object(text)
 
         raise RuntimeError(f"Provider '{self.provider}' does not support live model inference.")

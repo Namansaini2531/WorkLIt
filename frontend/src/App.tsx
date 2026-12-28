@@ -114,7 +114,7 @@ export default function App() {
   const pendingApprovals = runs.filter((r) => r.status === "preview_ready").length;
 
   return (
-    <div className="flex min-h-screen bg-[var(--bg)] text-[var(--text)]">
+    <div className="flex h-screen supports-[height:100dvh]:h-dvh overflow-hidden bg-[var(--bg)] text-[var(--text)]">
       {/* Mobile Backdrop */}
       {mobileNavOpen && (
         <div
@@ -127,7 +127,7 @@ export default function App() {
       {/* Sidebar */}
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-30 flex flex-col overflow-hidden border-r border-[var(--border)] bg-[var(--surface)] transition-[width,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none lg:static lg:translate-x-0",
+          "fixed inset-y-0 left-0 z-30 flex flex-col overflow-hidden border-r border-[var(--border)] bg-[var(--surface)] transition-[width,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none lg:static lg:h-full lg:shrink-0 lg:translate-x-0",
           sidebarCollapsed ? "w-60 lg:w-16" : "w-60",
           mobileNavOpen ? "translate-x-0" : "-translate-x-full"
         )}
@@ -155,7 +155,7 @@ export default function App() {
           </button>
         </div>
 
-        <nav className="flex-1 space-y-1 overflow-y-auto overflow-x-hidden p-3">
+        <nav className="flex-1 space-y-1 overflow-hidden p-3">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = page === item.id;
@@ -190,9 +190,9 @@ export default function App() {
       </aside>
 
       {/* Main Content */}
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         {/* Top Bar */}
-        <header className="flex h-14 items-center justify-between gap-4 border-b border-[var(--border)] bg-[var(--surface)] px-5">
+        <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-[var(--border)] bg-[var(--surface)] px-5">
           <div className="flex items-center gap-3">
             <button
               className="lg:hidden cursor-pointer"
@@ -261,7 +261,8 @@ export default function App() {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-6xl flex-1 p-6">
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <main className="mx-auto w-full max-w-6xl p-6">
           {apiError && (
             <div className="mb-4 rounded-lg border border-red-600/30 bg-red-500/10 px-4 py-3 text-sm text-red-700 dark:border-red-400/30 dark:text-red-400">
               Backend connection error: {apiError}. Ensure FastAPI is running on port 8000.
@@ -309,7 +310,8 @@ export default function App() {
               onRefreshAll={refreshAll}
             />
           )}
-        </main>
+          </main>
+        </div>
       </div>
     </div>
   );

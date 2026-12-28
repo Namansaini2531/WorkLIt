@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { CheckCircle2, Cpu, FolderLock, Save, SunMoon, Trash2 } from "lucide-react";
+import { CheckCircle2, Cpu, Eye, EyeOff, FolderLock, KeyRound, Save, SunMoon, Trash2 } from "lucide-react";
 import {
   Alert,
   Badge,
@@ -29,10 +29,15 @@ export function SettingsPage({
   onToggleTheme,
   onRefreshAll,
 }: Props) {
-  const [provider, setProvider] = useState<"ollama" | "gemini" | "fallback">("ollama");
+  const [provider, setProvider] = useState<"ollama" | "gemini" | "groq" | "fallback">("ollama");
   const [modelName, setModelName] = useState("llama3.2:3b");
   const [ollamaUrl, setOllamaUrl] = useState("http://127.0.0.1:11434");
   const [geminiModel, setGeminiModel] = useState("gemini-2.5-flash");
+  const [groqModel, setGroqModel] = useState("llama-3.3-70b-versatile");
+  const [geminiKeyInput, setGeminiKeyInput] = useState("");
+  const [groqKeyInput, setGroqKeyInput] = useState("");
+  const [showGeminiKey, setShowGeminiKey] = useState(false);
+  const [showGroqKey, setShowGroqKey] = useState(false);
   const [timeoutSec, setTimeoutSec] = useState(20);
   const [allowFallback, setAllowFallback] = useState(true);
   const [sysConfig, setSysConfig] = useState<SystemConfig | null>(null);
@@ -49,6 +54,7 @@ export function SettingsPage({
       setModelName(modelStatus.model_name);
       setOllamaUrl(modelStatus.ollama_base_url);
       setGeminiModel(modelStatus.gemini_model);
+      setGroqModel(modelStatus.groq_model || "llama-3.3-70b-versatile");
       setTimeoutSec(modelStatus.timeout_seconds);
       setAllowFallback(modelStatus.allow_fallback);
     }
@@ -62,14 +68,62 @@ export function SettingsPage({
     try {
       await api.updateModelConfig({
         provider,
-        model_name: provider === "gemini" ? geminiModel : provider === "fallback" ? "deterministic-rules" : modelName,
+        model_name:
+          provider === "gemini"
+            ? geminiModel
+            : provider === "groq"
+            ? groqModel
+            : provider === "fallback"
+            ? "deterministic-rules"
+            : modelName,
         ollama_base_url: ollamaUrl,
         gemini_model: geminiModel,
+        groq_model: groqModel,
         timeout_seconds: Number(timeoutSec),
         allow_fallback: allowFallback,
       });
       await onRefreshAll();
       setFeedback({ type: "success", text: "Saved AI provider configuration." });
+    } catch (err: unknown) {
+      setFeedback({ type: "danger", text: (err as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSaveApiKey = async (target: "gemini" | "groq") => {
+    const value = target === "gemini" ? geminiKeyInput.trim() : groqKeyInput.trim();
+    if (!value) return;
+    setBusy(true);
+    setFeedback(null);
+    try {
+      await api.updateApiKeys(
+        target === "gemini" ? { gemini_api_key: value } : { groq_api_key: value }
+      );
+      if (target === "gemini") setGeminiKeyInput("");
+      else setGroqKeyInput("");
+      await onRefreshAll();
+      setFeedback({
+        type: "success",
+        text: `Saved ${target === "gemini" ? "GEMINI_API_KEY" : "GROQ_API_KEY"} to local .env.`,
+      });
+    } catch (err: unknown) {
+      setFeedback({ type: "danger", text: (err as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleClearApiKey = async (target: "gemini" | "groq") => {
+    setBusy(true);
+    setFeedback(null);
+    try {
+      await api.deleteApiKey(target);
+      await onRefreshAll();
+      setFeedback({
+        type: "success",
+        text: `Cleared ${target === "gemini" ? "GEMINI_API_KEY" : "GROQ_API_KEY"}.`,
+      });
     } catch (err: unknown) {
       setFeedback({ type: "danger", text: (err as Error).message });
     } finally {
@@ -135,105 +189,227 @@ export function SettingsPage({
       {feedback && <Alert variant={feedback.type}>{feedback.text}</Alert>}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        {/* AI Provider Settings */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Cpu className="h-4 w-4" />
-              AI Model Configuration
-            </CardTitle>
-            <Badge variant={modelStatus?.available ? "success" : "warning"}>
-              {modelStatus?.available ? "Connected" : "Fallback Active"}
-            </Badge>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSaveModel} className="space-y-4">
-              <div>
-                <label className="mb-1 block text-xs font-medium">Active Provider</label>
-                <Select
-                  value={provider}
-                  onChange={(e) => setProvider(e.target.value as "ollama" | "gemini" | "fallback")}
-                >
-                  <option value="ollama">Ollama (Local, Free & Offline)</option>
-                  <option value="gemini">Google Gemini (Optional Cloud, requires GEMINI_API_KEY env)</option>
-                  <option value="fallback">Deterministic Rules Only (Zero AI dependency)</option>
-                </Select>
-              </div>
+        {/* AI Provider Settings & API Keys */}
+        <div className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Cpu className="h-4 w-4" />
+                AI Model Configuration
+              </CardTitle>
+              <Badge variant={modelStatus?.available ? "success" : "warning"}>
+                {modelStatus?.available ? "Connected" : "Fallback Active"}
+              </Badge>
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={handleSaveModel} className="space-y-4">
+                <div>
+                  <label className="mb-1 block text-xs font-medium">Active Provider</label>
+                  <Select
+                    value={provider}
+                    onChange={(e) =>
+                      setProvider(e.target.value as "ollama" | "gemini" | "groq" | "fallback")
+                    }
+                  >
+                    <option value="ollama">Ollama (Local, Free & Offline)</option>
+                    <option value="gemini">Google Gemini (Optional Cloud, requires GEMINI_API_KEY)</option>
+                    <option value="groq">Groq (Optional Cloud, requires GROQ_API_KEY)</option>
+                    <option value="fallback">Deterministic Rules Only (Zero AI dependency)</option>
+                  </Select>
+                </div>
 
-              {provider === "ollama" && (
-                <>
-                  <div>
-                    <label className="mb-1 block text-xs font-medium">Ollama Base URL</label>
-                    <Input className="font-mono text-xs" value={ollamaUrl} onChange={(e) => setOllamaUrl(e.target.value)} />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-xs font-medium">Ollama Model</label>
-                    <Input className="font-mono text-xs" value={modelName} onChange={(e) => setModelName(e.target.value)} />
-                  </div>
-                </>
-              )}
+                {provider === "ollama" && (
+                  <>
+                    <div>
+                      <label className="mb-1 block text-xs font-medium">Ollama Base URL</label>
+                      <Input className="font-mono text-xs" value={ollamaUrl} onChange={(e) => setOllamaUrl(e.target.value)} />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-medium">Ollama Model</label>
+                      <Input className="font-mono text-xs" value={modelName} onChange={(e) => setModelName(e.target.value)} />
+                    </div>
+                  </>
+                )}
 
-              {provider === "gemini" && (
-                <>
+                {provider === "gemini" && (
                   <div>
                     <label className="mb-1 block text-xs font-medium">Gemini Model</label>
                     <Input className="font-mono text-xs" value={geminiModel} onChange={(e) => setGeminiModel(e.target.value)} />
                   </div>
-                  <div className="rounded-md border border-[var(--border)] bg-[var(--bg)] p-3 text-xs">
-                    <div className="flex items-center justify-between">
-                      <span>GEMINI_API_KEY (Environment Variable)</span>
-                      <Badge variant={modelStatus?.gemini_key_configured ? "success" : "warning"}>
-                        {modelStatus?.gemini_key_configured ? "Detected" : "Not Set"}
-                      </Badge>
-                    </div>
-                    <p className="mt-1 text-[var(--text-muted)]">
-                      For security, API keys are never stored in SQLite or exposed via API responses. Set{" "}
-                      <code>GEMINI_API_KEY</code> in your <code>.env</code> file.
-                    </p>
+                )}
+
+                {provider === "groq" && (
+                  <div>
+                    <label className="mb-1 block text-xs font-medium">Groq Model</label>
+                    <Input className="font-mono text-xs" value={groqModel} onChange={(e) => setGroqModel(e.target.value)} />
                   </div>
-                </>
-              )}
+                )}
 
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="mb-1 block text-xs font-medium">Timeout (seconds)</label>
-                  <Input
-                    type="number"
-                    min={2}
-                    max={120}
-                    value={timeoutSec}
-                    onChange={(e) => setTimeoutSec(Number(e.target.value))}
-                  />
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="mb-1 block text-xs font-medium">Timeout (seconds)</label>
+                    <Input
+                      type="number"
+                      min={2}
+                      max={120}
+                      value={timeoutSec}
+                      onChange={(e) => setTimeoutSec(Number(e.target.value))}
+                    />
+                  </div>
+                  <label className="flex cursor-pointer items-center gap-2 pt-5 text-xs">
+                    <input
+                      type="checkbox"
+                      checked={allowFallback}
+                      onChange={(e) => setAllowFallback(e.target.checked)}
+                      className="h-4 w-4 accent-[var(--accent)]"
+                    />
+                    Enable deterministic fallback
+                  </label>
                 </div>
-                <label className="flex cursor-pointer items-center gap-2 pt-5 text-xs">
-                  <input
-                    type="checkbox"
-                    checked={allowFallback}
-                    onChange={(e) => setAllowFallback(e.target.checked)}
-                    className="h-4 w-4 accent-[var(--accent)]"
-                  />
-                  Enable deterministic fallback
-                </label>
+
+                <div className="flex items-center gap-2">
+                  <Button type="submit" disabled={busy}>
+                    <Save className="h-4 w-4" />
+                    Save Model Settings
+                  </Button>
+                  <Button type="button" variant="outline" onClick={handleTestModel} disabled={busy}>
+                    Test Structured Output
+                  </Button>
+                </div>
+
+                {testOutput && (
+                  <pre className="max-h-52 overflow-auto rounded-md border border-[var(--border)] bg-[var(--bg)] p-3 text-[11px]">
+                    {testOutput}
+                  </pre>
+                )}
+              </form>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <KeyRound className="h-4 w-4" />
+                Cloud API Keys
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {/* Gemini API Key */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-xs">
+                  <label className="font-medium">
+                    Gemini API Key <span className="font-mono text-[var(--text-muted)]">(GEMINI_API_KEY)</span>
+                  </label>
+                  <Badge variant={modelStatus?.gemini_key_configured ? "success" : "warning"}>
+                    {modelStatus?.gemini_key_configured
+                      ? `Configured ${modelStatus.gemini_key_masked || ""}`.trim()
+                      : "Not Set"}
+                  </Badge>
+                </div>
+                <div className="flex gap-2">
+                  <div className="relative flex-1">
+                    <Input
+                      type={showGeminiKey ? "text" : "password"}
+                      className="pr-9 font-mono text-xs"
+                      placeholder="Enter Gemini API key (AIza...)"
+                      autoComplete="off"
+                      value={geminiKeyInput}
+                      onChange={(e) => setGeminiKeyInput(e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer"
+                      onClick={() => setShowGeminiKey((v) => !v)}
+                      aria-label={showGeminiKey ? "Hide Gemini API key" : "Show Gemini API key"}
+                    >
+                      {showGeminiKey ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                    </button>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={busy || !geminiKeyInput.trim()}
+                    onClick={() => handleSaveApiKey("gemini")}
+                  >
+                    Save
+                  </Button>
+                  {modelStatus?.gemini_key_configured && (
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      size="icon"
+                      disabled={busy}
+                      title="Clear Gemini API key"
+                      aria-label="Clear Gemini API key"
+                      onClick={() => handleClearApiKey("gemini")}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  )}
+                </div>
               </div>
 
-              <div className="flex items-center gap-2">
-                <Button type="submit" disabled={busy}>
-                  <Save className="h-4 w-4" />
-                  Save Model Settings
-                </Button>
-                <Button type="button" variant="outline" onClick={handleTestModel} disabled={busy}>
-                  Test Structured Output
-                </Button>
+              {/* Groq API Key */}
+              <div className="space-y-2 border-t border-[var(--border)] pt-4">
+                <div className="flex items-center justify-between text-xs">
+                  <label className="font-medium">
+                    Groq API Key <span className="font-mono text-[var(--text-muted)]">(GROQ_API_KEY)</span>
+                  </label>
+                  <Badge variant={modelStatus?.groq_key_configured ? "success" : "warning"}>
+                    {modelStatus?.groq_key_configured
+                      ? `Configured ${modelStatus.groq_key_masked || ""}`.trim()
+                      : "Not Set"}
+                  </Badge>
+                </div>
+                <div className="flex gap-2">
+                  <div className="relative flex-1">
+                    <Input
+                      type={showGroqKey ? "text" : "password"}
+                      className="pr-9 font-mono text-xs"
+                      placeholder="Enter Groq API key (gsk_...)"
+                      autoComplete="off"
+                      value={groqKeyInput}
+                      onChange={(e) => setGroqKeyInput(e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer"
+                      onClick={() => setShowGroqKey((v) => !v)}
+                      aria-label={showGroqKey ? "Hide Groq API key" : "Show Groq API key"}
+                    >
+                      {showGroqKey ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                    </button>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={busy || !groqKeyInput.trim()}
+                    onClick={() => handleSaveApiKey("groq")}
+                  >
+                    Save
+                  </Button>
+                  {modelStatus?.groq_key_configured && (
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      size="icon"
+                      disabled={busy}
+                      title="Clear Groq API key"
+                      aria-label="Clear Groq API key"
+                      onClick={() => handleClearApiKey("groq")}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  )}
+                </div>
               </div>
 
-              {testOutput && (
-                <pre className="max-h-52 overflow-auto rounded-md border border-[var(--border)] bg-[var(--bg)] p-3 text-[11px]">
-                  {testOutput}
-                </pre>
-              )}
-            </form>
-          </CardContent>
-        </Card>
+              <p className="border-t border-[var(--border)] pt-3 text-xs leading-relaxed text-[var(--text-muted)]">
+                Keys are stored in your local gitignored <code>.env</code> file and active process environment — never in SQLite and never returned in full by the API.
+              </p>
+            </CardContent>
+          </Card>
+        </div>
 
         {/* Registered Workspaces & Security Policy */}
         <div className="space-y-6">

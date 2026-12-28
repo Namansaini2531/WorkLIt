@@ -126,3 +126,79 @@ def test_full_api_lifecycle_and_trust_center(isolated_worklet_env: Path):
         assert r_imp.status_code == 200
         assert r_imp.json()["imported"] is True
         assert r_imp.json()["workflow"]["slug"] == "custom-notes-sorter"
+
+
+def test_gemini_and_groq_api_keys_masking_and_validation(
+    isolated_worklet_env: Path, monkeypatch
+):
+    import worklet.config as cfg_mod
+
+    monkeypatch.setattr(cfg_mod, "PROJECT_ROOT", isolated_worklet_env)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    reset_settings_cache()
+
+    with TestClient(create_app()) as client:
+        # Initially neither key is configured
+        st0 = client.get("/api/models/status").json()
+        assert st0["gemini_key_configured"] is False
+        assert st0["groq_key_configured"] is False
+
+        # Reject newline injection attempt
+        bad = client.put(
+            "/api/models/keys",
+            json={"groq_api_key": "gsk_good\nWORKLET_ALLOW_DELETE=true"},
+        )
+        assert bad.status_code == 400
+
+        # Save both keys -> written to temp .env, returned only as masked previews
+        r_save = client.put(
+            "/api/models/keys",
+            json={
+                "gemini_api_key": "AIzaSyTestSecretKey1234",
+                "groq_api_key": "gsk_TestGroqSecretKey5678",
+            },
+        )
+        assert r_save.status_code == 200
+        body = r_save.json()
+        assert body["gemini_key_configured"] is True
+        assert body["gemini_key_masked"] == "••••1234"
+        assert "AIzaSyTestSecretKey1234" not in str(body)
+        assert body["groq_key_configured"] is True
+        assert body["groq_key_masked"] == "••••5678"
+        assert "gsk_TestGroqSecretKey5678" not in str(body)
+
+        # Provider list includes Groq & Gemini as available
+        providers = {p["id"]: p for p in client.get("/api/models/providers").json()["providers"]}
+        assert providers["gemini"]["available"] is True
+        assert providers["groq"]["available"] is True
+
+        # Switch active provider to Groq cleanly
+        r_cfg = client.put(
+            "/api/models/config",
+            json={
+                "provider": "groq",
+                "model_name": "llama-3.3-70b-versatile",
+                "ollama_base_url": "http://127.0.0.1:11434",
+                "gemini_model": "gemini-2.5-flash",
+                "groq_model": "llama-3.3-70b-versatile",
+                "timeout_seconds": 15,
+                "allow_fallback": True,
+            },
+        )
+        assert r_cfg.status_code == 200
+        assert r_cfg.json()["provider"] == "groq"
+        assert r_cfg.json()["available"] is True
+
+        # Clear keys
+        r_del_gem = client.delete("/api/models/keys/gemini")
+        assert r_del_gem.status_code == 200
+        assert r_del_gem.json()["gemini_key_configured"] is False
+
+        r_del_groq = client.delete("/api/models/keys/groq")
+        assert r_del_groq.status_code == 200
+        assert r_del_groq.json()["groq_key_configured"] is False
+
+        env_text = (isolated_worklet_env / ".env").read_text(encoding="utf-8")
+        assert "AIzaSyTestSecretKey1234" not in env_text
+        assert "gsk_TestGroqSecretKey5678" not in env_text

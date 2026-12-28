@@ -58,6 +58,7 @@ def get_system_config(db: Session = Depends(get_db)):
         "max_files_per_scan": app_cfg.max_files_per_scan,
         "theme": app_cfg.theme,
         "gemini_key_configured": settings.has_gemini_key(),
+        "groq_key_configured": settings.has_groq_key(),
     }
 
 
@@ -103,6 +104,7 @@ def get_dashboard_overview(db: Session = Depends(get_db)):
             model_name=cfg.model_name,
             ollama_base_url=cfg.ollama_base_url,
             gemini_model=cfg.gemini_model,
+            groq_model=cfg.groq_model,
             timeout_seconds=cfg.timeout_seconds,
         )
         if cfg

@@ -196,6 +196,7 @@ class TrustCenterService:
                 model_name=cfg.model_name,
                 ollama_base_url=cfg.ollama_base_url,
                 gemini_model=cfg.gemini_model,
+                groq_model=cfg.groq_model,
                 timeout_seconds=cfg.timeout_seconds,
             )
             if cfg

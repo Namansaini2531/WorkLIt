@@ -5,7 +5,7 @@ from __future__ import annotations
 from contextlib import contextmanager
 from typing import Iterator
 
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from worklet.config import get_settings
@@ -49,12 +49,31 @@ def reset_engine() -> None:
     _SessionLocal = None
 
 
+def _ensure_sqlite_columns(engine) -> None:
+    """Apply lightweight additive column migrations for existing local SQLite databases."""
+    if not str(engine.url).startswith("sqlite"):
+        return
+    with engine.begin() as conn:
+        cols = {
+            row[1]
+            for row in conn.execute(text("PRAGMA table_info(model_configurations)")).fetchall()
+        }
+        if cols and "groq_model" not in cols:
+            conn.execute(
+                text(
+                    "ALTER TABLE model_configurations "
+                    "ADD COLUMN groq_model VARCHAR(120) DEFAULT 'llama-3.3-70b-versatile'"
+                )
+            )
+
+
 def init_db(db_url: str | None = None) -> None:
     """Initialize all database tables."""
     from worklet.models import db_models  # noqa: F401
 
     engine = get_engine(db_url)
     Base.metadata.create_all(bind=engine)
+    _ensure_sqlite_columns(engine)
 
 
 def get_session_factory(db_url: str | None = None) -> sessionmaker[Session]:

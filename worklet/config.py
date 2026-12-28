@@ -32,7 +32,7 @@ class Settings(BaseSettings):
     )
 
     # AI provider settings
-    worklet_ai_provider: Literal["ollama", "gemini", "fallback"] = Field(
+    worklet_ai_provider: Literal["ollama", "gemini", "groq", "fallback"] = Field(
         default="ollama", alias="WORKLET_AI_PROVIDER"
     )
     worklet_ollama_base_url: str = Field(
@@ -49,6 +49,12 @@ class Settings(BaseSettings):
     gemini_api_key: str = Field(default="", alias="GEMINI_API_KEY")
     worklet_gemini_model: str = Field(
         default="gemini-2.5-flash", alias="WORKLET_GEMINI_MODEL"
+    )
+
+    # Optional Groq API key — never persisted in plain-text database fields
+    groq_api_key: str = Field(default="", alias="GROQ_API_KEY")
+    worklet_groq_model: str = Field(
+        default="llama-3.3-70b-versatile", alias="WORKLET_GROQ_MODEL"
     )
 
     # Security & resource limits
@@ -109,10 +115,66 @@ class Settings(BaseSettings):
         return PROJECT_ROOT / "demo_data"
 
     def has_gemini_key(self) -> bool:
-        return bool((self.gemini_api_key or os.environ.get("GEMINI_API_KEY", "")).strip())
+        return bool(self.get_gemini_key())
 
     def get_gemini_key(self) -> str:
         return (self.gemini_api_key or os.environ.get("GEMINI_API_KEY", "")).strip()
+
+    def has_groq_key(self) -> bool:
+        return bool(self.get_groq_key())
+
+    def get_groq_key(self) -> str:
+        return (self.groq_api_key or os.environ.get("GROQ_API_KEY", "")).strip()
+
+    def get_masked_key(self, env_name: str) -> str | None:
+        raw = self.get_gemini_key() if env_name == "GEMINI_API_KEY" else self.get_groq_key()
+        if not raw:
+            return None
+        if len(raw) <= 8:
+            return "••••"
+        return f"••••{raw[-4:]}"
+
+
+def _write_env_var(env_name: str, value: str, env_path: Path | None = None) -> None:
+    """Safely upsert or clear an environment variable in local .env (never in SQLite)."""
+    if any(ch in value for ch in ("\r", "\n", "\x00")):
+        raise ValueError("API key contains invalid control characters.")
+
+    target = env_path or (PROJECT_ROOT / ".env")
+    lines: list[str] = []
+    if target.exists():
+        lines = target.read_text(encoding="utf-8").splitlines()
+
+    prefix = f"{env_name}="
+    updated = False
+    new_lines: list[str] = []
+    for line in lines:
+        if line.strip().startswith(prefix):
+            new_lines.append(f"{env_name}={value}")
+            updated = True
+        else:
+            new_lines.append(line)
+    if not updated:
+        new_lines.append(f"{env_name}={value}")
+
+    target.write_text("\n".join(new_lines) + "\n", encoding="utf-8")
+    if value:
+        os.environ[env_name] = value
+    else:
+        os.environ.pop(env_name, None)
+    reset_settings_cache()
+
+
+def set_provider_api_key(provider: Literal["gemini", "groq"], api_key: str) -> None:
+    """Persist a provider API key into the local gitignored .env and live process env."""
+    env_name = "GEMINI_API_KEY" if provider == "gemini" else "GROQ_API_KEY"
+    _write_env_var(env_name, api_key.strip())
+
+
+def clear_provider_api_key(provider: Literal["gemini", "groq"]) -> None:
+    """Clear a provider API key from the local .env and live process env."""
+    env_name = "GEMINI_API_KEY" if provider == "gemini" else "GROQ_API_KEY"
+    _write_env_var(env_name, "")
 
 
 @lru_cache(maxsize=1)

@@ -33,6 +33,7 @@ def _load_active_adapter(db: Session) -> tuple[ModelAdapter, bool]:
                 model_name=cfg.model_name,
                 ollama_base_url=cfg.ollama_base_url,
                 gemini_model=cfg.gemini_model,
+                groq_model=cfg.groq_model,
                 timeout_seconds=cfg.timeout_seconds,
             ),
             cfg.allow_fallback,

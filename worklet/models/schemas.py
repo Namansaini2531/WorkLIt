@@ -377,12 +377,18 @@ class TrustCardResponse(BaseModel):
 
 
 class ModelConfigUpdate(BaseModel):
-    provider: Literal["ollama", "gemini", "fallback"]
+    provider: Literal["ollama", "gemini", "groq", "fallback"]
     model_name: str = Field(..., min_length=1, max_length=120)
     ollama_base_url: str = Field(default="http://127.0.0.1:11434", max_length=255)
     gemini_model: str = Field(default="gemini-2.5-flash", max_length=120)
+    groq_model: str = Field(default="llama-3.3-70b-versatile", max_length=120)
     timeout_seconds: float = Field(default=20.0, ge=2.0, le=120.0)
     allow_fallback: bool = True
+
+
+class ApiKeysUpdate(BaseModel):
+    gemini_api_key: str | None = Field(default=None, max_length=512)
+    groq_api_key: str | None = Field(default=None, max_length=512)
 
 
 class ApplicationSettingsUpdate(BaseModel):

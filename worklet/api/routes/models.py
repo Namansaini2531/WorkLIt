@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from worklet.config import get_settings
+from worklet.config import clear_provider_api_key, get_settings, set_provider_api_key
 from worklet.database import get_db
 from worklet.engine.ai_adapter import ModelAdapter
 from worklet.models.db_models import ModelConfiguration
-from worklet.models.schemas import ModelConfigUpdate
+from worklet.models.schemas import ApiKeysUpdate, ModelConfigUpdate
 
 router = APIRouter(prefix="/api/models", tags=["Models"])
 
@@ -33,6 +35,7 @@ def get_model_status(db: Session = Depends(get_db)):
         model_name=cfg.model_name,
         ollama_base_url=cfg.ollama_base_url,
         gemini_model=cfg.gemini_model,
+        groq_model=cfg.groq_model,
         timeout_seconds=cfg.timeout_seconds,
     )
     status = adapter.check_status()
@@ -44,6 +47,10 @@ def get_model_status(db: Session = Depends(get_db)):
         "ollama_base_url": cfg.ollama_base_url,
         "gemini_model": cfg.gemini_model,
         "gemini_key_configured": settings.has_gemini_key(),
+        "gemini_key_masked": settings.get_masked_key("GEMINI_API_KEY"),
+        "groq_model": cfg.groq_model,
+        "groq_key_configured": settings.has_groq_key(),
+        "groq_key_masked": settings.get_masked_key("GROQ_API_KEY"),
         "timeout_seconds": cfg.timeout_seconds,
         "allow_fallback": cfg.allow_fallback,
         "fallback_ready": True,
@@ -63,6 +70,11 @@ def list_providers(db: Session = Depends(get_db)):
     gemini_status = ModelAdapter(
         provider="gemini",
         gemini_model=cfg.gemini_model,
+        timeout_seconds=cfg.timeout_seconds,
+    ).check_status()
+    groq_status = ModelAdapter(
+        provider="groq",
+        groq_model=cfg.groq_model,
         timeout_seconds=cfg.timeout_seconds,
     ).check_status()
     fallback_status = ModelAdapter(provider="fallback").check_status()
@@ -88,6 +100,15 @@ def list_providers(db: Session = Depends(get_db)):
                 "api_key_configured": settings.has_gemini_key(),
             },
             {
+                "id": "groq",
+                "name": "Groq (Optional Cloud)",
+                "available": groq_status.available,
+                "model_name": groq_status.model_name,
+                "message": groq_status.message,
+                "requires_api_key": True,
+                "api_key_configured": settings.has_groq_key(),
+            },
+            {
                 "id": "fallback",
                 "name": "Deterministic Rules (Offline Fallback)",
                 "available": True,
@@ -106,10 +127,31 @@ def update_model_config(payload: ModelConfigUpdate, db: Session = Depends(get_db
     cfg.model_name = payload.model_name
     cfg.ollama_base_url = payload.ollama_base_url
     cfg.gemini_model = payload.gemini_model
+    cfg.groq_model = payload.groq_model
     cfg.timeout_seconds = payload.timeout_seconds
     cfg.allow_fallback = payload.allow_fallback
     db.commit()
     db.refresh(cfg)
+    return get_model_status(db)
+
+
+@router.put("/keys")
+def update_api_keys(payload: ApiKeysUpdate, db: Session = Depends(get_db)):
+    """Save Gemini and/or Groq API keys to local gitignored .env (never stored in SQLite)."""
+    try:
+        if payload.gemini_api_key is not None and payload.gemini_api_key.strip():
+            set_provider_api_key("gemini", payload.gemini_api_key)
+        if payload.groq_api_key is not None and payload.groq_api_key.strip():
+            set_provider_api_key("groq", payload.groq_api_key)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return get_model_status(db)
+
+
+@router.delete("/keys/{provider}")
+def delete_api_key(provider: Literal["gemini", "groq"], db: Session = Depends(get_db)):
+    """Clear a stored provider API key from local .env and process environment."""
+    clear_provider_api_key(provider)
     return get_model_status(db)
 
 
@@ -121,6 +163,7 @@ def test_model_adapter(db: Session = Depends(get_db)):
         model_name=cfg.model_name,
         ollama_base_url=cfg.ollama_base_url,
         gemini_model=cfg.gemini_model,
+        groq_model=cfg.groq_model,
         timeout_seconds=cfg.timeout_seconds,
     )
     sample_files = [

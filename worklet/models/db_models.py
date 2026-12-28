@@ -290,6 +290,7 @@ class ModelConfiguration(Base):
         String(255), default="http://127.0.0.1:11434"
     )
     gemini_model: Mapped[str] = mapped_column(String(120), default="gemini-2.5-flash")
+    groq_model: Mapped[str] = mapped_column(String(120), default="llama-3.3-70b-versatile")
     timeout_seconds: Mapped[float] = mapped_column(Float, default=20.0)
     allow_fallback: Mapped[bool] = mapped_column(Boolean, default=True)
     updated_at: Mapped[datetime] = mapped_column(
