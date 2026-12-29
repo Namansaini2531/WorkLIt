@@ -67,12 +67,12 @@ def is_sensitive_location(path: Path) -> bool:
     if resolved == Path.home().resolve():
         return True
 
-    # Protect Worklet internal data dir and source code directory
+    # Protect Worklet internal data dir and backend source directory
     settings = get_settings()
-    for protected in (settings.data_dir, PROJECT_ROOT / "worklet"):
+    for protected in (settings.data_dir, PROJECT_ROOT / "backend"):
         p_res = protected.resolve()
         if resolved == p_res or p_res.is_relative_to(resolved) or resolved.is_relative_to(p_res):
-            # Allow demo_data inside PROJECT_ROOT, only block worklet/ and .worklet_data/
+            # Allow demo_data inside PROJECT_ROOT, only block backend/ and .worklet_data/
             return True
 
     return False

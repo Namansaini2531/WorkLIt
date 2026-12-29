@@ -13,4 +13,4 @@ if (-not (Test-Path ".env") -and (Test-Path ".env.example")) {
 }
 
 Write-Host "Starting Worklet FastAPI backend on http://127.0.0.1:8000 ..."
-.\.venv\Scripts\python.exe -m uvicorn worklet.api.app:app --host 127.0.0.1 --port 8000 --reload
+.\.venv\Scripts\python.exe -m uvicorn worklet.api.app:app --app-dir backend --reload-dir backend --host 127.0.0.1 --port 8000 --reload

@@ -4,7 +4,7 @@ Secure, portable, reversible AI-assisted workflow platform for Windows 11.
 
 **Core principle: The model suggests. The code decides.**
 
-> **Rings Integration Note:** Rings has no publicly documented workflow format. Worklet provides an internal `WorkflowSpec` model and a [`RingsAdapter`](worklet/adapters/rings/adapter.py) stub that raises `NotImplementedError`. See [`docs/RINGS_INTEGRATION.md`](docs/RINGS_INTEGRATION.md).
+> **Rings Integration Note:** Rings has no publicly documented workflow format. Worklet provides an internal `WorkflowSpec` model and a [`RingsAdapter`](backend/worklet/adapters/rings/adapter.py) stub that raises `NotImplementedError`. See [`docs/RINGS_INTEGRATION.md`](docs/RINGS_INTEGRATION.md).
 
 ---
 
@@ -26,8 +26,8 @@ Secure, portable, reversible AI-assisted workflow platform for Windows 11.
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m pip install -e . --no-build-isolation --no-deps
+.\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
+.\.venv\Scripts\python.exe -m pip install -e backend --no-build-isolation --no-deps
 Copy-Item .env.example .env
 npm --prefix frontend install
 ```
@@ -72,7 +72,7 @@ worklet undo <run-id-or-chain-run-id>
 ## Tests & Compliance Docs
 
 ```powershell
-.\.venv\Scripts\python.exe -m pytest -v
+.\.venv\Scripts\python.exe -m pytest backend\tests -v
 ```
 
 - Compliance matrix: [`docs/RP3_COMPLIANCE.md`](docs/RP3_COMPLIANCE.md)

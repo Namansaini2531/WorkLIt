@@ -17,6 +17,7 @@ import type { ModelStatus, ProfileSettings, SystemConfig, Workspace } from "@/ty
 
 interface Props {
   modelStatus: ModelStatus | null;
+  profile?: ProfileSettings | null;
   workspaces: Workspace[];
   theme: "dark" | "light";
   lang: Lang;
@@ -27,6 +28,7 @@ interface Props {
 
 export function SettingsPage({
   modelStatus,
+  profile: initialProfile = null,
   workspaces,
   theme,
   lang,
@@ -34,21 +36,29 @@ export function SettingsPage({
   onToggleLang,
   onRefreshAll,
 }: Props) {
-  const [provider, setProvider] = useState<"ollama" | "gemini" | "groq" | "openai_compat" | "simulated_attacker" | "fallback">("ollama");
-  const [modelName, setModelName] = useState("llama3.2:3b");
-  const [ollamaUrl, setOllamaUrl] = useState("http://127.0.0.1:11434");
-  const [geminiModel, setGeminiModel] = useState("gemini-2.5-flash");
-  const [groqModel, setGroqModel] = useState("llama-3.3-70b-versatile");
-  const [compatBaseUrl, setCompatBaseUrl] = useState("https://api.groq.com/openai/v1");
-  const [compatModel, setCompatModel] = useState("llama-3.3-70b-versatile");
-  const [compatKeyEnv, setCompatKeyEnv] = useState("GROQ_API_KEY");
-  const [profile, setProfile] = useState<ProfileSettings | null>(null);
+  const [provider, setProvider] = useState<"ollama" | "gemini" | "groq" | "openai_compat" | "simulated_attacker" | "fallback">(
+    () => modelStatus?.provider ?? "ollama"
+  );
+  const [modelName, setModelName] = useState(() => modelStatus?.model_name ?? "llama3.2:3b");
+  const [ollamaUrl, setOllamaUrl] = useState(() => modelStatus?.ollama_base_url ?? "http://127.0.0.1:11434");
+  const [geminiModel, setGeminiModel] = useState(() => modelStatus?.gemini_model ?? "gemini-2.5-flash");
+  const [groqModel, setGroqModel] = useState(() => modelStatus?.groq_model || "llama-3.3-70b-versatile");
+  const [compatBaseUrl, setCompatBaseUrl] = useState(
+    () => modelStatus?.openai_compat_base_url || "https://api.groq.com/openai/v1"
+  );
+  const [compatModel, setCompatModel] = useState(
+    () => modelStatus?.openai_compat_model || "llama-3.3-70b-versatile"
+  );
+  const [compatKeyEnv, setCompatKeyEnv] = useState(
+    () => modelStatus?.openai_compat_api_key_env || "GROQ_API_KEY"
+  );
+  const [profile, setProfile] = useState<ProfileSettings | null>(initialProfile);
   const [geminiKeyInput, setGeminiKeyInput] = useState("");
   const [groqKeyInput, setGroqKeyInput] = useState("");
   const [showGeminiKey, setShowGeminiKey] = useState(false);
   const [showGroqKey, setShowGroqKey] = useState(false);
-  const [timeoutSec, setTimeoutSec] = useState(20);
-  const [allowFallback, setAllowFallback] = useState(true);
+  const [timeoutSec, setTimeoutSec] = useState(() => modelStatus?.timeout_seconds ?? 20);
+  const [allowFallback, setAllowFallback] = useState(() => modelStatus?.allow_fallback ?? true);
   const [sysConfig, setSysConfig] = useState<SystemConfig | null>(null);
 
   const [wsName, setWsName] = useState("");
@@ -56,6 +66,10 @@ export function SettingsPage({
   const [testOutput, setTestOutput] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: "success" | "danger"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (initialProfile) setProfile(initialProfile);
+  }, [initialProfile]);
 
   useEffect(() => {
     if (modelStatus) {
@@ -71,8 +85,10 @@ export function SettingsPage({
       setAllowFallback(modelStatus.allow_fallback);
     }
     api.getSystemConfig().then(setSysConfig).catch(() => {});
-    api.getProfile().then(setProfile).catch(() => {});
-  }, [modelStatus]);
+    if (!initialProfile) {
+      api.getProfile().then(setProfile).catch(() => {});
+    }
+  }, [modelStatus, initialProfile]);
 
   const handleSaveModel = async (e: React.FormEvent) => {
     e.preventDefault();

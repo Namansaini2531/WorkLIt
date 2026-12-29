@@ -6,7 +6,6 @@ build-backend = "setuptools.build_meta"
 name = "worklet"
 version = "0.1.0"
 description = "Worklet — Intelligent Workflows, Made Portable. Secure, previewable, reversible AI-assisted workflow execution."
-readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
 dependencies = [

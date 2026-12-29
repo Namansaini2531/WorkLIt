@@ -10,7 +10,7 @@ from typing import Literal
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
+PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 
 
 class Settings(BaseSettings):
@@ -118,6 +118,17 @@ class Settings(BaseSettings):
     @property
     def db_url(self) -> str:
         if self.worklet_database_url:
+            if (
+                self.worklet_database_url.startswith("sqlite:///")
+                and not self.worklet_database_url.startswith("sqlite:////")
+            ):
+                raw_path = self.worklet_database_url[len("sqlite:///"):]
+                if raw_path != ":memory:":
+                    p = Path(raw_path)
+                    if not p.is_absolute():
+                        resolved = (PROJECT_ROOT / p).resolve()
+                        resolved.parent.mkdir(parents=True, exist_ok=True)
+                        return f"sqlite:///{resolved.as_posix()}"
             return self.worklet_database_url
         db_path = self.data_dir / "worklet.db"
         return f"sqlite:///{db_path.as_posix()}"

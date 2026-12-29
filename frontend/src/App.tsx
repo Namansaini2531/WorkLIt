@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Bell,
   Boxes,
@@ -33,11 +33,12 @@ import type {
   ExecutionRun,
   ModelStatus,
   OverviewData,
+  ProfileSettings,
   Workflow,
   Workspace,
 } from "@/types/worklet";
 
-const NAV_ITEMS = [
+const PRIMARY_NAV_ITEMS = [
   { id: "overview", key: "nav.overview", icon: LayoutDashboard },
   { id: "workflows", key: "nav.workflows", icon: Boxes },
   { id: "gallery", key: "nav.gallery", icon: Store },
@@ -45,8 +46,11 @@ const NAV_ITEMS = [
   { id: "run", key: "nav.run", icon: Play },
   { id: "history", key: "nav.history", icon: History },
   { id: "trust", key: "nav.trust", icon: ShieldCheck },
-  { id: "settings", key: "nav.settings", icon: Settings },
 ];
+
+const SETTINGS_NAV_ITEM = { id: "settings", key: "nav.settings", icon: Settings };
+
+const NAV_ITEMS = [...PRIMARY_NAV_ITEMS, SETTINGS_NAV_ITEM];
 
 export default function App() {
   const [page, setPage] = useState<string>("overview");
@@ -61,7 +65,9 @@ export default function App() {
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [runs, setRuns] = useState<ExecutionRun[]>([]);
   const [modelStatus, setModelStatus] = useState<ModelStatus | null>(null);
+  const [profile, setProfile] = useState<ProfileSettings | null>(null);
   const [apiError, setApiError] = useState<string | null>(null);
+  const mainScrollRef = useRef<HTMLDivElement | null>(null);
 
   const refreshAll = useCallback(async () => {
     try {
@@ -88,6 +94,7 @@ export default function App() {
     api
       .getProfile()
       .then((p) => {
+        setProfile(p);
         setTheme(p.theme || "dark");
         setLang(p.language === "hi" ? "hi" : "en");
       })
@@ -126,6 +133,9 @@ export default function App() {
       setSelectedWorkflowId(null);
     }
     setMobileNavOpen(false);
+    if (mainScrollRef.current && nextPage !== page) {
+      mainScrollRef.current.scrollTop = 0;
+    }
   };
 
   const activeNav = NAV_ITEMS.find((n) => n.id === page) || NAV_ITEMS[0];
@@ -176,7 +186,7 @@ export default function App() {
         </div>
 
         <nav className="flex-1 space-y-1 overflow-hidden p-3">
-          {NAV_ITEMS.map((item) => {
+          {PRIMARY_NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = page === item.id;
             const label = tr(item.key, lang);
@@ -208,6 +218,39 @@ export default function App() {
             );
           })}
         </nav>
+
+        <div className="shrink-0 border-t border-[var(--border)] p-3">
+          {(() => {
+            const Icon = SETTINGS_NAV_ITEM.icon;
+            const active = page === SETTINGS_NAV_ITEM.id;
+            const label = tr(SETTINGS_NAV_ITEM.key, lang);
+            return (
+              <button
+                onClick={() => navigate(SETTINGS_NAV_ITEM.id)}
+                title={sidebarCollapsed ? label : undefined}
+                aria-label={label}
+                className={cn(
+                  "flex w-full items-center rounded-md px-3 py-2 text-sm font-medium transition-colors cursor-pointer",
+                  active
+                    ? "bg-[var(--surface-muted)] text-[var(--text)]"
+                    : "text-[var(--text-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
+                )}
+              >
+                <Icon className="h-4 w-4 shrink-0" />
+                <span
+                  className={cn(
+                    "overflow-hidden whitespace-nowrap transition-[opacity,max-width,margin] duration-200 ease-out motion-reduce:transition-none",
+                    sidebarCollapsed
+                      ? "ml-2.5 lg:ml-0 lg:max-w-0 lg:opacity-0"
+                      : "ml-2.5 max-w-[160px] opacity-100"
+                  )}
+                >
+                  {label}
+                </span>
+              </button>
+            );
+          })()}
+        </div>
       </aside>
 
       {/* Main Content */}
@@ -236,7 +279,10 @@ export default function App() {
                 <PanelLeftClose className="h-4 w-4" />
               )}
             </Button>
-            <span className="text-sm font-medium tracking-[-0.01em] text-[var(--text)]">
+            <span
+              key={activeNav.key}
+              className="animate-title-enter text-sm font-medium tracking-[-0.01em] text-[var(--text)]"
+            >
               {tr(activeNav.key, lang)}
             </span>
           </div>
@@ -292,7 +338,7 @@ export default function App() {
           </div>
         </header>
 
-        <div className="min-h-0 flex-1 overflow-y-auto">
+        <div ref={mainScrollRef} className="min-h-0 flex-1 overflow-y-auto">
           <main className="mx-auto w-full max-w-6xl p-6">
             {apiError && (
               <div className="mb-4 rounded-lg border border-red-600/30 bg-red-500/10 px-4 py-3 text-sm text-red-700 dark:border-red-400/30 dark:text-red-400">
@@ -300,52 +346,55 @@ export default function App() {
               </div>
             )}
 
-            {page === "overview" && (
-              <OverviewPage overview={overview} workflows={workflows} onNavigate={navigate} />
-            )}
-            {page === "workflows" && (
-              <WorkflowsPage
-                workflows={workflows}
-                selectedWorkflowId={selectedWorkflowId}
-                lang={lang}
-                onSelectWorkflow={setSelectedWorkflowId}
-                onRefresh={refreshAll}
-                onNavigate={navigate}
-              />
-            )}
-            {page === "gallery" && <GalleryPage lang={lang} onRefresh={refreshAll} />}
-            {page === "builder" && <BuilderPage onCreated={refreshAll} onNavigate={navigate} />}
-            {page === "run" && (
-              <RunWorkflowPage
-                workflows={workflows}
-                workspaces={workspaces}
-                initialWorkflowId={selectedWorkflowId}
-                lang={lang}
-                onRefreshAll={refreshAll}
-              />
-            )}
-            {page === "history" && (
-              <HistoryPage
-                runs={runs}
-                workflows={workflows}
-                workspaces={workspaces}
-                onRefresh={refreshAll}
-              />
-            )}
-            {page === "trust" && (
-              <TrustCenterPage workflows={workflows} initialWorkflowId={selectedWorkflowId} />
-            )}
-            {page === "settings" && (
-              <SettingsPage
-                modelStatus={modelStatus}
-                workspaces={workspaces}
-                theme={theme}
-                lang={lang}
-                onToggleTheme={handleToggleTheme}
-                onToggleLang={handleToggleLang}
-                onRefreshAll={refreshAll}
-              />
-            )}
+            <div key={page} className="animate-page-enter">
+              {page === "overview" && (
+                <OverviewPage overview={overview} workflows={workflows} onNavigate={navigate} />
+              )}
+              {page === "workflows" && (
+                <WorkflowsPage
+                  workflows={workflows}
+                  selectedWorkflowId={selectedWorkflowId}
+                  lang={lang}
+                  onSelectWorkflow={setSelectedWorkflowId}
+                  onRefresh={refreshAll}
+                  onNavigate={navigate}
+                />
+              )}
+              {page === "gallery" && <GalleryPage lang={lang} onRefresh={refreshAll} />}
+              {page === "builder" && <BuilderPage onCreated={refreshAll} onNavigate={navigate} />}
+              {page === "run" && (
+                <RunWorkflowPage
+                  workflows={workflows}
+                  workspaces={workspaces}
+                  initialWorkflowId={selectedWorkflowId}
+                  lang={lang}
+                  onRefreshAll={refreshAll}
+                />
+              )}
+              {page === "history" && (
+                <HistoryPage
+                  runs={runs}
+                  workflows={workflows}
+                  workspaces={workspaces}
+                  onRefresh={refreshAll}
+                />
+              )}
+              {page === "trust" && (
+                <TrustCenterPage workflows={workflows} initialWorkflowId={selectedWorkflowId} />
+              )}
+              {page === "settings" && (
+                <SettingsPage
+                  modelStatus={modelStatus}
+                  profile={profile}
+                  workspaces={workspaces}
+                  theme={theme}
+                  lang={lang}
+                  onToggleTheme={handleToggleTheme}
+                  onToggleLang={handleToggleLang}
+                  onRefreshAll={refreshAll}
+                />
+              )}
+            </div>
           </main>
         </div>
       </div>
