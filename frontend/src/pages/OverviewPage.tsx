@@ -6,7 +6,6 @@ import {
   Play,
   Plus,
   ShieldCheck,
-  XCircle,
 } from "lucide-react";
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle } from "@/components/ui";
 import { formatDateTime } from "@/lib/utils";
@@ -193,40 +192,6 @@ export function OverviewPage({ overview, workflows, onNavigate }: Props) {
           </CardContent>
         </Card>
       </div>
-
-      {/* Recent Trust Test Results */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Recent Security & Trust Verification Checks</CardTitle>
-          <Button variant="ghost" size="sm" onClick={() => onNavigate("trust")}>
-            Open Trust Center
-          </Button>
-        </CardHeader>
-        <CardContent className="p-0">
-          {!overview?.recent_trust_tests.length ? (
-            <div className="p-5 text-sm text-[var(--text-muted)]">
-              No security tests executed yet. Open the Trust Center to run live attack, sandbox, and undo verification checks.
-            </div>
-          ) : (
-            <div className="divide-y divide-[var(--border)]">
-              {overview.recent_trust_tests.slice(0, 6).map((t) => (
-                <div key={t.id} className="flex items-center justify-between gap-4 px-5 py-2.5 text-sm">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    {t.status === "passed" ? (
-                      <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                    ) : (
-                      <XCircle className="h-4 w-4 shrink-0 text-red-600 dark:text-red-400" />
-                    )}
-                    <span className="font-mono text-xs">{t.test_name}</span>
-                    <span className="truncate text-xs text-[var(--text-muted)]">{t.details}</span>
-                  </div>
-                  <Badge variant={t.status === "passed" ? "success" : "danger"}>{t.status}</Badge>
-                </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
     </div>
   );
 }
